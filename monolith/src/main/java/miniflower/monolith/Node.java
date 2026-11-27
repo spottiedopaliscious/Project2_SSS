@@ -24,6 +24,7 @@ public class Node implements Runnable {
 
     private final int nodeId;
     private final String name;
+    /** Données locales : elles ne quittent jamais le participant (aucun accesseur public). */
     private final List<Float> localData;
     private final Coordinator coordinator;
 
@@ -54,11 +55,6 @@ public class Node implements Runnable {
         return name;
     }
 
-    /** Données locales du participant (liste non modifiable). Elles ne quittent jamais le participant. */
-    public List<Float> getLocalData() {
-        return localData;
-    }
-
     /** Dépose une tâche dans la file d'attente du participant. Appelée par {@code dispatchTaskToNode}. */
     public void receiveTask(TrainingTask task) {
         taskQueue.add(Objects.requireNonNull(task, "task"));
@@ -70,7 +66,7 @@ public class Node implements Runnable {
      */
     @Override
     public void run() {
-        log("Thread démarré, en attente de tâches.");
+        log("Thread démarré (données locales : " + localData + "), en attente de tâches.");
         try {
             while (true) {
                 TrainingTask task = taskQueue.take();

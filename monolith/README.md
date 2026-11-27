@@ -47,7 +47,7 @@ java -jar target/monolith.jar
 Le menu permet de :
 
 1. inscrire un participant (id, nom, données locales séparées par des espaces, ex. `8 10 12`) ;
-2. lister les participants ;
+2. lister les participants (id et nom ; les données locales restent dans chaque participant) ;
 3. créer un job (nombre de rounds, learningRate ; Entrée = valeurs par défaut 1 et 1.0) ;
 4. démarrer un job ;
 5. voir le statut d'un job (statut, round courant, participants, modèle global).
@@ -97,6 +97,10 @@ src/main/java/miniflower/monolith/
 5. Quand tous les résultats du round sont arrivés, le coordinateur agrège (`aggregate`),
    puis envoie le round suivant, ou termine le job (`FINISHED`) après le dernier round.
 6. À la sortie, une tâche `STOP` arrête chaque thread participant.
+
+Principe de l'apprentissage fédéré : le coordinateur ne lit, n'affiche et n'utilise jamais les
+données locales d'un participant. Il ne reçoit que les paramètres calculés par chacun ;
+seul le participant affiche ses propres données, dans ses logs `[Participant …]`.
 
 Toutes les modifications d'état du coordinateur se font sous un `ReentrantLock`.
 Si un participant est retiré pendant un job en cours, ce job passe en `FAILED`.

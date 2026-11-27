@@ -163,7 +163,7 @@ public final class MonolithApp {
         String name = read(in, "Nom : ");
         List<Float> data = parseData(read(in, "Données locales (nombres séparés par des espaces, ex. : 8 10 12) : "));
         if (registerAndStart(new Node(id, name, data, coordinator))) {
-            System.out.println("Participant " + id + " inscrit.");
+            System.out.println("Participant " + id + " inscrit (données saisies : " + data + ").");
         } else {
             System.out.println("Échec : l'id " + id + " est déjà utilisé.");
         }
@@ -177,7 +177,7 @@ public final class MonolithApp {
         }
         System.out.println(nodes.size() + " participant(s) :");
         for (Node node : nodes) {
-            System.out.println("  - id " + node.getId() + " : " + node.getName() + ", données = " + node.getLocalData());
+            System.out.println("  - id " + node.getId() + " : " + node.getName());
         }
     }
 

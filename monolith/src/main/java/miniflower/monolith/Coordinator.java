@@ -24,6 +24,9 @@ import miniflower.monolith.strategy.MeanStrategy;
  * résultat attendu, il appelle {@code aggregate}, qui distribue le round suivant ou termine le job.
  * Toutes les modifications d'état se font sous {@code lock} (verrou réentrant : une méthode
  * qui le détient peut appeler une autre méthode qui le prend aussi).</p>
+ *
+ * <p>Principe de l'apprentissage fédéré : le coordinateur ne lit, n'affiche et n'utilise jamais
+ * les données locales des participants. Il ne connaît que leur id, leur nom et leurs résultats.</p>
  */
 public class Coordinator {
 
@@ -66,7 +69,7 @@ public class Coordinator {
                 return false;
             }
             listOfNodes.add(node);
-            log("Participant " + describe(node) + " inscrit (données locales : " + node.getLocalData() + ").");
+            log("Participant " + describe(node) + " inscrit.");
             return true;
         } finally {
             lock.unlock();
