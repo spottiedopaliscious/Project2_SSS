@@ -1,0 +1,5 @@
+# Dépendances Python des participants (participant/) et du client de gestion (cli/).
+# Installation dans le venv du projet : python -m pip install -r requirements.txt
+grpcio==1.85.4
+grpcio-tools==1.85.4
+protobuf==7.36.2
