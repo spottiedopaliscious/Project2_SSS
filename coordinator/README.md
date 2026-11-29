@@ -72,14 +72,14 @@ seconde et par participant.
 ## Lancer les tests
 
 ```bash
-mvn test                                    # tous les tests (33)
+mvn test                                    # tous les tests (34)
 mvn test -Dtest=CoordinatorTest             # une seule classe de test
 mvn test -Dtest=CoordinatorGrpcServiceTest
 ```
 
 | Classe de test | Ce qu'elle vérifie |
 |----------------|--------------------|
-| `CoordinatorTest` | Sans réseau : A (10) et B (30) donnent 20 ; les 3 états de `getTrainingTask` ; résultats ignorés avec leur raison ; 2 rounds à `learningRate = 0.5` (10 puis 15) ; délai par round dépassé → `FAILED` avec le motif (horloge de test : pas besoin d'attendre 30 s) ; retrait d'un participant ; erreurs. |
+| `CoordinatorTest` | Sans réseau : A (10) et B (30) donnent 20 ; les 3 états de `getTrainingTask` ; résultats ignorés avec leur raison ; 2 rounds à `learningRate = 0.5` (10 puis 15) ; délai par round dépassé → `FAILED` avec le motif (horloge de test : pas besoin d'attendre 30 s) ; retrait d'un participant ; erreurs (dont un id de participant inférieur à 1, refusé). |
 | `CoordinatorGrpcServiceTest` | Vrai serveur et vrai client gRPC « en mémoire » (sans port réseau) : les 7 RPC, les codes d'erreur `ALREADY_EXISTS`, `NOT_FOUND`, `FAILED_PRECONDITION`, `INVALID_ARGUMENT`, et le motif d'échec renvoyé par `GetTrainingStatus`. |
 | `ProtoConverterTest` | Conversions `Model` ↔ `FederatedProto.Model`, `Status` ↔ `FederatedProto.Status`, `TaskType` ↔ `FederatedProto.TaskType`. |
 | `NodeTest` | La file de tâches du représentant d'un participant. |

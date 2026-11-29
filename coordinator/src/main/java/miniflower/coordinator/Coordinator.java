@@ -89,9 +89,15 @@ public class Coordinator {
      * Inscrit un participant (son représentant : id et nom). L'identifiant est choisi par l'utilisateur.
      *
      * @return {@code false} si un participant avec le même identifiant existe déjà
+     * @throws IllegalArgumentException si l'identifiant est inférieur à 1 (en proto3, 0 est aussi
+     *                                  la valeur d'un champ non rempli)
      */
     public boolean register(Node node) {
         Objects.requireNonNull(node, "node");
+        if (node.getId() < 1) {
+            throw new IllegalArgumentException("L'identifiant du participant doit être au moins 1 (reçu : "
+                    + node.getId() + ").");
+        }
         lock.lock();
         try {
             if (findNode(node.getId()) != null) {

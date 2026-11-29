@@ -256,4 +256,16 @@ class CoordinatorTest {
         assertThrows(IllegalArgumentException.class,
                 () -> new Coordinator(new MeanStrategy(), Duration.ZERO));
     }
+
+    @Test
+    @DisplayName("Inscription refusée pour un id inférieur à 1 (0 est aussi la valeur d'un champ proto3 non rempli)")
+    void registerRejectsIdBelowOne() {
+        IllegalArgumentException zero = assertThrows(IllegalArgumentException.class,
+                () -> coordinator.register(new Node(0, "Zéro")));
+        assertEquals("L'identifiant du participant doit être au moins 1 (reçu : 0).", zero.getMessage());
+        assertThrows(IllegalArgumentException.class, () -> coordinator.register(new Node(-1, "Moins un")));
+        assertTrue(coordinator.getListOfNodes().isEmpty(), "aucun des deux n'est inscrit");
+
+        assertTrue(coordinator.register(new Node(1, "A")), "l'id 1 reste accepté");
+    }
 }
