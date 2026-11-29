@@ -15,7 +15,7 @@ pour le coordinateur, puis `kill -KILL` si un processus est encore là après 5 
 
 | Script | Rôle | Options |
 |--------|------|---------|
-| `setup.sh` | Tout préparer après un clone : vérifie `java` (17+), `mvn` et `python3` (3.9+), crée `.venv`, installe `requirements.txt`, génère le code Python (`gen_python.sh`), puis `mvn package` dans `monolith/` et `coordinator/`. Peut être relancé sans risque. | aucune |
+| `setup.sh` | Tout préparer après un clone : vérifie `java` (17+), `mvn` et `python3` (3.10+), crée `.venv`, installe `requirements.txt`, génère le code Python (`gen_python.sh`), puis `mvn package` dans `monolith/` et `coordinator/`. Peut être relancé sans risque. | aucune |
 | `demo.sh` | La démo finale de l'énoncé dans **un seul terminal** (solution de secours) : lance le coordinateur et les participants 1 `[8, 10, 12]` et 2 `[28, 30, 32]` en arrière-plan, puis déroule les 9 étapes avec la CLI et les lignes de log de chaque étape. Affiche « DÉMO RÉUSSIE » si le résultat final vaut 20.0. | `--port N`, `--pause` (Entrée entre deux étapes) |
 | `integration_test.sh` | Test d'intégration automatique : un coordinateur (`--round-timeout 5`) et deux participants, puis 5 scénarios (1 round → 20.0 ; 3 rounds à 0.5 → 17.5 ; erreurs de la CLI ; confidentialité des données ; panne d'un participant → `FAILED`). | `--port N` |
 | `test_all.sh` | Les 4 suites de tests unitaires (`mvn test` dans `monolith/` et `coordinator/`, `unittest` dans `participant/` et `cli/`), puis `integration_test.sh`. Récapitulatif à la fin. | `--port N` (transmis au test d'intégration) |

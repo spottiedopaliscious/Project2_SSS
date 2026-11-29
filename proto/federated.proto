@@ -43,7 +43,7 @@ option java_multiple_files = false;
 service CoordinatorService {
 
   // CLI : inscrire un participant avec son id et son nom (jamais ses données).
-  // Erreurs : ALREADY_EXISTS (id déjà utilisé), INVALID_ARGUMENT (nom vide).
+  // Erreurs : ALREADY_EXISTS (id déjà utilisé), INVALID_ARGUMENT (id inférieur à 1 ou nom vide).
   rpc RegisterParticipant(RegisterParticipantRequest) returns (RegisterParticipantResponse);
 
   // CLI : lister les participants inscrits (id et nom).
@@ -171,7 +171,7 @@ message ParticipantInfo {
 
 // Inscription d'un participant : id et nom seulement, jamais de données locales.
 message RegisterParticipantRequest {
-  // Identifiant choisi par l'utilisateur.
+  // Identifiant choisi par l'utilisateur, au moins 1 (0 est aussi la valeur d'un champ non rempli).
   int32 participant_id = 1;
   // Nom affiché dans les logs et dans la liste (non vide).
   string name = 2;

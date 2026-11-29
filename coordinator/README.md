@@ -12,7 +12,7 @@ paramètres qu'ils calculent.
 ## Prérequis
 
 - Java 17 ou plus récent (`java -version`)
-- Maven 3.9 ou plus récent (`mvn -v`)
+- Maven 3.9.6 ou plus récent (`mvn -v`), exigé par le plugin qui génère le code gRPC
 
 Rien d'autre à installer : Maven télécharge lui-même `protoc` et le plugin gRPC pour générer le code
 Java à partir de `../proto/federated.proto`.

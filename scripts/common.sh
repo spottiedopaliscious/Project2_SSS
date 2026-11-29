@@ -72,7 +72,7 @@ check_prerequisites() {
     fi
     # Simple avertissement : un jar ou un code généré plus ancien que les sources.
     if [ -n "$(find coordinator/src/main proto \( -name '*.java' -o -name '*.proto' \) -newer "$JAR" 2>/dev/null)" ]; then
-        echo "Attention : $JAR est plus ancien que le code du coordinateur ; relancez scripts/setup.sh pour le reconstruire." >&2
+        echo "Attention : $JAR est plus ancien que le code du coordinateur ou que proto/federated.proto ; relancez scripts/setup.sh pour le reconstruire." >&2
     fi
     if [ -n "$(find proto -name '*.proto' -newer generated/federated_pb2.py 2>/dev/null)" ]; then
         echo "Attention : generated/ est plus ancien que proto/federated.proto ; relancez scripts/setup.sh." >&2

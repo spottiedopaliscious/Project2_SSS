@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prépare tout le projet après un clone du dépôt :
-#   1. vérifie que java (17 ou plus), mvn et python3 (3.9 ou plus) sont installés ;
+#   1. vérifie que java (17 ou plus), mvn et python3 (3.10 ou plus) sont installés ;
 #   2. crée l'environnement Python .venv s'il n'existe pas ;
 #   3. installe requirements.txt dans .venv (grpcio, grpcio-tools, protobuf) ;
 #   4. génère le code gRPC Python dans generated/ (scripts/gen_python.sh) ;
@@ -48,19 +48,19 @@ fi
 if command -v mvn > /dev/null 2>&1; then
     echo "  mvn     : $(mvn -v 2>&1 | sed -n '1p')"
 else
-    MISSING="${MISSING}  - Maven 3.9 ou plus récent : https://maven.apache.org, ou « brew install maven » (macOS), ou « sudo apt install maven » (Linux)
+    MISSING="${MISSING}  - Maven 3.9.6 ou plus récent : https://maven.apache.org, ou « brew install maven » (macOS), ou « sudo apt install maven » (Linux)
 "
 fi
 
 if command -v python3 > /dev/null 2>&1; then
-    if python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)'; then
+    if python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)'; then
         echo "  python3 : $(python3 --version 2>&1)"
     else
-        MISSING="${MISSING}  - Python 3.9 ou plus récent (version trouvée : $(python3 --version 2>&1))
+        MISSING="${MISSING}  - Python 3.10 ou plus récent (version trouvée : $(python3 --version 2>&1))
 "
     fi
 else
-    MISSING="${MISSING}  - Python 3.9 ou plus récent : https://www.python.org, ou « brew install python » (macOS), ou « sudo apt install python3 python3-venv » (Linux)
+    MISSING="${MISSING}  - Python 3.10 ou plus récent : https://www.python.org, ou « brew install python » (macOS), ou « sudo apt install python3 python3-venv » (Linux)
 "
 fi
 
