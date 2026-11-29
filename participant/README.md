@@ -103,8 +103,8 @@ Les tests n'utilisent pas le réseau : un faux stub joue le rôle du coordinateu
 
 ### Essai avec le vrai coordinateur
 
-En attendant la CLI, l'inscription et le job se font avec un petit appel Python direct au stub.
-Un terminal par processus, depuis la racine du dépôt, venv activé :
+Un terminal par processus, depuis la racine du dépôt, venv activé. L'inscription et le job se font
+avec le client de gestion (voir `cli/README.md`) :
 
 ```bash
 # Terminal 1 : le coordinateur
@@ -113,27 +113,13 @@ java -jar coordinator/target/coordinator.jar
 # Terminal 2 et terminal 3 : les deux participants
 python participant/participant.py --id 1 --data 8 10 12
 python participant/participant.py --id 2 --data 28 30 32
-```
 
-```bash
-# Terminal 4 : inscrire les participants, créer et démarrer un job (1 round, learningRate 1.0)
-python - <<'EOF'
-import sys; sys.path.insert(0, "generated")
-import grpc, federated_pb2 as pb, federated_pb2_grpc as pb_grpc
-stub = pb_grpc.CoordinatorServiceStub(grpc.insecure_channel("localhost:50051"))
-stub.RegisterParticipant(pb.RegisterParticipantRequest(participant_id=1, name="A"))
-stub.RegisterParticipant(pb.RegisterParticipantRequest(participant_id=2, name="B"))
-job_id = stub.CreateJob(pb.CreateJobRequest(num_rounds=1, learning_rate=1.0)).job_id
-print(stub.StartTraining(pb.StartTrainingRequest(job_id=job_id)))
-EOF
-
-# Terminal 4 : statut du job 1 ; résultat attendu : FINISHED, modèle global w0 = 20
-python - <<'EOF'
-import sys; sys.path.insert(0, "generated")
-import grpc, federated_pb2 as pb, federated_pb2_grpc as pb_grpc
-stub = pb_grpc.CoordinatorServiceStub(grpc.insecure_channel("localhost:50051"))
-print(stub.GetTrainingStatus(pb.GetTrainingStatusRequest(job_id=1)))
-EOF
+# Terminal 4 : inscrire les participants, créer et démarrer un job, lire le résultat
+python cli/fl_cli.py register --id 1 --name A
+python cli/fl_cli.py register --id 2 --name B
+python cli/fl_cli.py create-job --rounds 1
+python cli/fl_cli.py start --job 1
+python cli/fl_cli.py status --job 1        # FINISHED, Résultat final : w0 = 20.0
 ```
 
 Le participant 1 renvoie 10, le participant 2 renvoie 30 : (10 + 30) / 2 = **20**.
