@@ -1,4 +1,4 @@
-# Mini Flower : un framework minimal d'apprentissage fédéré avec gRPC
+# Mini Flower : un framework d'apprentissage fédéré avec gRPC
 
 ## Le projet
 
