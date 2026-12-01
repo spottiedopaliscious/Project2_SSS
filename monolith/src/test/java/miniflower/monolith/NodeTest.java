@@ -19,7 +19,7 @@ class NodeTest {
     }
 
     @Test
-    @DisplayName("learningRate = 1 : le participant renvoie la moyenne de ses données")
+    @DisplayName("learningRate = 1: the participant sends back the mean of its data")
     void learningRateOneGivesLocalMean() {
         Node a = new Node(1, "A", List.of(8f, 10f, 12f), coordinator);
         Node b = new Node(2, "B", List.of(18f, 20f, 22f), coordinator);
@@ -30,7 +30,7 @@ class NodeTest {
     }
 
     @Test
-    @DisplayName("learningRate = 0.5 : w_local = w + 0.5 × (moyenne − w)")
+    @DisplayName("learningRate = 0.5: w_local = w + 0.5 × (mean − w)")
     void learningRateHalfMovesHalfway() {
         Node c = new Node(3, "C", List.of(28f, 30f, 32f), coordinator);
         assertArrayEquals(new float[]{15f}, c.train(task(0f, 0.5f)), DELTA);
@@ -38,7 +38,7 @@ class NodeTest {
     }
 
     @Test
-    @DisplayName("Un participant sans donnée locale ou sans nom est refusé")
+    @DisplayName("A participant without local data or without a name is refused")
     void invalidNode() {
         assertThrows(IllegalArgumentException.class, () -> new Node(1, "A", List.of(), coordinator));
         assertThrows(IllegalArgumentException.class, () -> new Node(1, " ", List.of(1f), coordinator));

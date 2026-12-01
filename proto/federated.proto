@@ -1,298 +1,298 @@
-// Contrat gRPC du mini framework d'apprentissage fédéré.
+// gRPC contract of the mini federated learning framework.
 //
-// Un seul serveur : le coordinateur (Java, port 50051).
-// Deux sortes de clients :
-//   - les participants (Python) : GetTrainingTask, SubmitTrainingResult ;
-//   - le client de gestion (CLI, Python) : RegisterParticipant, ListParticipants,
+// A single server: the coordinator (Java, port 50051).
+// Two kinds of clients:
+//   - the participants (Python): GetTrainingTask, SubmitTrainingResult;
+//   - the management client (CLI, Python): RegisterParticipant, ListParticipants,
 //     CreateJob, StartTraining, GetTrainingStatus.
-// Tous les appels sont unaires : une requête, une réponse.
+// All the calls are unary: one request, one response.
 //
-// Confidentialité : aucun message ne contient les données locales d'un participant.
-// Seuls les paramètres du modèle circulent (modèle global vers le participant,
-// modèle local vers le coordinateur).
+// Privacy: no message contains a participant's local data.
+// Only the model parameters travel (global model to the participant,
+// local model to the coordinator).
 //
-// Enums : la valeur 0 signifie toujours « non précisé » (*_UNSPECIFIED). En proto3,
-// un champ jamais rempli vaut 0 ; avec cette convention, un oubli ne peut pas être
-// confondu avec une vraie valeur. Chaque valeur est préfixée par le nom de son enum,
-// car les valeurs des enums d'un même fichier partagent le même espace de noms.
+// Enums: the value 0 always means "unspecified" (*_UNSPECIFIED). In proto3,
+// a field that is never set is 0; with this convention, a forgotten field cannot be
+// mistaken for a real value. Each value is prefixed with the name of its enum,
+// because the enum values of a same file share the same namespace.
 
 syntax = "proto3";
 
-// Espace de noms commun au code Java et au code Python.
+// Namespace shared by the Java code and the Python code.
 package miniflower;
 
-// --- Génération du code Java (coordinateur) ---
-// Paquetage Java des classes générées.
+// --- Java code generation (coordinator) ---
+// Java package of the generated classes.
 option java_package = "miniflower.grpc";
-// Toutes les classes de messages sont regroupées dans la classe FederatedProto
-// (ex. FederatedProto.TrainingTask). On les distingue ainsi des classes métier du
-// coordinateur qui portent le même nom (TrainingTask, Model, Status...).
+// All the message classes are grouped in the FederatedProto class
+// (e.g. FederatedProto.TrainingTask). This tells them apart from the coordinator's
+// business classes that have the same name (TrainingTask, Model, Status...).
 option java_outer_classname = "FederatedProto";
 option java_multiple_files = false;
-// Le service, lui, est toujours généré dans sa propre classe : CoordinatorServiceGrpc.
+// The service itself is always generated in its own class: CoordinatorServiceGrpc.
 //
-// --- Génération du code Python (participants, CLI) ---
-// Aucune option à écrire ici : grpcio-tools crée federated_pb2.py (messages) et
-// federated_pb2_grpc.py (client et serveur), d'après le nom de ce fichier.
+// --- Python code generation (participants, CLI) ---
+// No option to write here: grpcio-tools creates federated_pb2.py (messages) and
+// federated_pb2_grpc.py (client and server), from the name of this file.
 
 // =====================================================================
 // Service
 // =====================================================================
 
-// Le service exposé par le coordinateur.
+// The service exposed by the coordinator.
 service CoordinatorService {
 
-  // CLI : inscrire un participant avec son id et son nom (jamais ses données).
-  // Erreurs : ALREADY_EXISTS (id déjà utilisé), INVALID_ARGUMENT (nom vide).
+  // CLI: register a participant with its id and its name (never its data).
+  // Errors: ALREADY_EXISTS (id already used), INVALID_ARGUMENT (id lower than 1 or empty name).
   rpc RegisterParticipant(RegisterParticipantRequest) returns (RegisterParticipantResponse);
 
-  // CLI : lister les participants inscrits (id et nom).
+  // CLI: list the registered participants (id and name).
   rpc ListParticipants(ListParticipantsRequest) returns (ListParticipantsResponse);
 
-  // CLI : créer un job (une expérience) ; il reste PENDING jusqu'à StartTraining.
-  // Erreur : INVALID_ARGUMENT (num_rounds < 1 ou learning_rate <= 0).
+  // CLI: create a job (an experiment); it stays PENDING until StartTraining.
+  // Error: INVALID_ARGUMENT (num_rounds < 1 or learning_rate <= 0).
   rpc CreateJob(CreateJobRequest) returns (CreateJobResponse);
 
-  // CLI : démarrer un job. Le coordinateur dépose une TrainingTask (round 1) dans la
-  // file de chaque participant inscrit.
-  // Erreurs : NOT_FOUND (job inconnu), FAILED_PRECONDITION (job pas PENDING, ou aucun participant).
+  // CLI: start a job. The coordinator puts a TrainingTask (round 1) in the
+  // queue of each registered participant.
+  // Errors: NOT_FOUND (unknown job), FAILED_PRECONDITION (job not PENDING, or no participant).
   rpc StartTraining(StartTrainingRequest) returns (StartTrainingResponse);
 
-  // Participant, toutes les secondes : « as-tu une tâche pour moi ? ».
-  // La tâche part du coordinateur dans la réponse (état TASK_STATE_TASK).
-  // Un participant inconnu n'est pas une erreur : la réponse vaut TASK_STATE_NOT_REGISTERED.
+  // Participant, every second: "do you have a task for me?".
+  // The task leaves the coordinator in the response (state TASK_STATE_TASK).
+  // An unknown participant is not an error: the response is TASK_STATE_NOT_REGISTERED.
   rpc GetTrainingTask(GetTrainingTaskRequest) returns (GetTrainingTaskResponse);
 
-  // Participant : renvoyer le modèle local calculé pour un round.
-  // Un résultat ignoré (autre round, doublon, job terminé ou en échec...) n'est pas une
-  // erreur : la réponse vaut accepted = false, avec la raison dans message.
+  // Participant: send back the local model computed for a round.
+  // An ignored result (other round, duplicate, finished or failed job...) is not an
+  // error: the response is accepted = false, with the reason in message.
   rpc SubmitTrainingResult(SubmitTrainingResultRequest) returns (SubmitTrainingResultResponse);
 
-  // CLI : statut et résultat d'un job.
-  // Erreur : NOT_FOUND (job inconnu).
+  // CLI: status and result of a job.
+  // Error: NOT_FOUND (unknown job).
   rpc GetTrainingStatus(GetTrainingStatusRequest) returns (GetTrainingStatusResponse);
 }
 
 // =====================================================================
-// Enums (correspondent aux enums du diagramme)
+// Enums (match the enums of the diagram)
 // =====================================================================
 
-// Statut d'un job (enum Status du diagramme).
+// Status of a job (Status enum of the diagram).
 enum Status {
-  // Non précisé (valeur par défaut de proto3, jamais envoyée par le coordinateur).
+  // Unspecified (proto3 default value, never sent by the coordinator).
   STATUS_UNSPECIFIED = 0;
-  // Job créé, pas encore démarré.
+  // Job created, not started yet.
   STATUS_PENDING = 1;
-  // Job démarré : un round est en cours.
+  // Job started: a round is in progress.
   STATUS_IN_PROGRESS = 2;
-  // Tous les rounds sont terminés : le modèle global est le résultat final.
+  // All the rounds are finished: the global model is the final result.
   STATUS_FINISHED = 3;
-  // Gardé pour rester fidèle au diagramme ; non utilisé (décision M13).
+  // Kept to stay faithful to the diagram; not used (decision M13).
   STATUS_STOPPED = 4;
-  // Job en échec (ex. délai du round dépassé) ; le motif est dans failure_reason.
+  // Job failed (e.g. round timeout exceeded); the reason is in failure_reason.
   STATUS_FAILED = 5;
 }
 
-// Type d'une tâche (enum TaskType du diagramme).
+// Type of a task (TaskType enum of the diagram).
 enum TaskType {
-  // Non précisé (valeur par défaut de proto3).
+  // Unspecified (proto3 default value).
   TASK_TYPE_UNSPECIFIED = 0;
-  // Entraîner le modèle global sur les données locales.
+  // Train the global model on the local data.
   TASK_TYPE_TRAIN = 1;
-  // Arrêter le participant. Gardé pour rester fidèle au diagramme ; non envoyé dans la démo.
+  // Stop the participant. Kept to stay faithful to the diagram; not sent in the demo.
   TASK_TYPE_STOP = 2;
 }
 
-// Réponse du coordinateur à GetTrainingTask (nouveau, pas dans le diagramme).
+// Coordinator's answer to GetTrainingTask (new, not in the diagram).
 enum TaskState {
-  // Non précisé (valeur par défaut de proto3).
+  // Unspecified (proto3 default value).
   TASK_STATE_UNSPECIFIED = 0;
-  // Cet id n'est pas (encore) inscrit : le participant réessaie plus tard.
+  // This id is not registered (yet): the participant tries again later.
   TASK_STATE_NOT_REGISTERED = 1;
-  // Inscrit, mais aucune tâche en attente pour lui.
+  // Registered, but no task waiting for it.
   TASK_STATE_NO_TASK = 2;
-  // Une tâche est jointe à la réponse (champ task).
+  // A task is attached to the response (task field).
   TASK_STATE_TASK = 3;
 }
 
 // =====================================================================
-// Messages qui correspondent aux classes du diagramme
+// Messages that match the classes of the diagram
 // =====================================================================
 
-// Un paramètre du modèle (classe ModelParam du diagramme).
+// A model parameter (ModelParam class of the diagram).
 message ModelParam {
-  // Nom du paramètre, par exemple "w0" (getType() en Java).
+  // Name of the parameter, for example "w0" (getType() in Java).
   string type = 1;
-  // Valeur du paramètre (getValue() en Java) ; float, comme le float[] du diagramme.
+  // Value of the parameter (getValue() in Java); float, like the float[] of the diagram.
   float value = 2;
 }
 
-// Un modèle : la liste ordonnée de ses paramètres (classe Model du diagramme).
-// Le paramètre d'indice i correspond à la case i du tableau float[] du monolithe.
+// A model: the ordered list of its parameters (Model class of the diagram).
+// The parameter at index i matches cell i of the monolith's float[] array.
 message Model {
-  // Paramètres du modèle, au moins 1 (ex. [w0 = 20.0]).
+  // Parameters of the model, at least 1 (e.g. [w0 = 20.0]).
   repeated ModelParam params = 1;
 }
 
-// Une tâche d'entraînement, envoyée par le coordinateur à un participant
-// (classe TrainingTask du diagramme). Protobuf n'a pas d'héritage : les champs utiles
-// de la classe mère Task (taskId, type) sont recopiés ici. Le participant destinataire
-// (Task.nodeId) et le statut de la tâche (Task.status) restent dans le coordinateur.
+// A training task, sent by the coordinator to a participant
+// (TrainingTask class of the diagram). Protobuf has no inheritance: the useful fields
+// of the parent class Task (taskId, type) are copied here. The target participant
+// (Task.nodeId) and the task status (Task.status) stay in the coordinator.
 message TrainingTask {
-  // Identifiant de la tâche (Task.taskId).
+  // Identifier of the task (Task.taskId).
   int32 task_id = 1;
-  // Type de la tâche (Task.type) : TASK_TYPE_TRAIN dans la démo.
+  // Type of the task (Task.type): TASK_TYPE_TRAIN in the demo.
   TaskType type = 2;
-  // Job auquel appartient la tâche (TrainingTask.jobId).
+  // Job the task belongs to (TrainingTask.jobId).
   int32 job_id = 3;
-  // Numéro du round, à partir de 1 (TrainingTask.round).
+  // Round number, starting from 1 (TrainingTask.round).
   int32 round = 4;
-  // Modèle global à entraîner (TrainingTask.value : float[] dans le monolithe).
+  // Global model to train (TrainingTask.value: float[] in the monolith).
   Model global_model = 5;
-  // Taux d'apprentissage du job (TrainingTask.learningRate).
+  // Learning rate of the job (TrainingTask.learningRate).
   float learning_rate = 6;
 }
 
-// Un participant inscrit, tel que le coordinateur le connaît : son id et son nom
-// (le Node « représentant » du coordinateur, sans sa file de tâches).
-// Volontairement, aucun champ pour les données locales.
+// A registered participant, as the coordinator knows it: its id and its name
+// (the coordinator's "representative" Node, without its task queue).
+// On purpose, no field for the local data.
 message ParticipantInfo {
-  // Identifiant du participant (Node.nodeId), le même que l'option --id du processus participant.
+  // Identifier of the participant (Node.nodeId), the same as the --id option of the participant process.
   int32 participant_id = 1;
-  // Nom du participant (Node.name), ex. "A".
+  // Name of the participant (Node.name), e.g. "A".
   string name = 2;
 }
 
 // =====================================================================
-// Requêtes et réponses (un couple par RPC)
+// Requests and responses (one pair per RPC)
 // =====================================================================
 
 // --- RegisterParticipant ---
 
-// Inscription d'un participant : id et nom seulement, jamais de données locales.
+// Registration of a participant: id and name only, never local data.
 message RegisterParticipantRequest {
-  // Identifiant choisi par l'utilisateur.
+  // Identifier chosen by the user, at least 1 (0 is also the value of a field that was not set).
   int32 participant_id = 1;
-  // Nom affiché dans les logs et dans la liste (non vide).
+  // Name shown in the logs and in the list (not empty).
   string name = 2;
 }
 
-// Confirmation de l'inscription.
+// Confirmation of the registration.
 message RegisterParticipantResponse {
-  // Le participant inscrit (rappel de l'id et du nom).
+  // The registered participant (reminder of the id and the name).
   ParticipantInfo participant = 1;
 }
 
 // --- ListParticipants ---
 
-// Aucune information à envoyer.
+// No information to send.
 message ListParticipantsRequest {
 }
 
-// Les participants inscrits, dans l'ordre d'inscription.
+// The registered participants, in registration order.
 message ListParticipantsResponse {
-  // Liste vide si personne n'est inscrit.
+  // Empty list if nobody is registered.
   repeated ParticipantInfo participants = 1;
 }
 
 // --- CreateJob ---
 
-// Configuration du job.
+// Configuration of the job.
 message CreateJobRequest {
-  // Nombre de rounds, au moins 1.
+  // Number of rounds, at least 1.
   int32 num_rounds = 1;
-  // Taux d'apprentissage, strictement positif (la CLI envoie 1.0 par défaut).
+  // Learning rate, strictly positive (the CLI sends 1.0 by default).
   float learning_rate = 2;
 }
 
-// Le job créé (statut PENDING, modèle initial [w0 = 0.0]).
+// The created job (status PENDING, initial model [w0 = 0.0]).
 message CreateJobResponse {
-  // Identifiant du nouveau job, à utiliser avec StartTraining et GetTrainingStatus.
+  // Identifier of the new job, to use with StartTraining and GetTrainingStatus.
   int32 job_id = 1;
 }
 
 // --- StartTraining ---
 
-// Job à démarrer.
+// Job to start.
 message StartTrainingRequest {
-  // Identifiant du job.
+  // Identifier of the job.
   int32 job_id = 1;
 }
 
-// Confirmation du démarrage.
+// Confirmation of the start.
 message StartTrainingResponse {
-  // Identifiant du job démarré.
+  // Identifier of the started job.
   int32 job_id = 1;
-  // Statut du job après le démarrage : STATUS_IN_PROGRESS.
+  // Status of the job after the start: STATUS_IN_PROGRESS.
   Status status = 2;
-  // Participants du job, fixés au démarrage (on attend un résultat de chacun à chaque round).
+  // Participants of the job, fixed at the start (a result is expected from each of them at each round).
   repeated int32 participant_ids = 3;
 }
 
 // --- GetTrainingTask ---
 
-// Demande de tâche d'un participant.
+// Task request from a participant.
 message GetTrainingTaskRequest {
-  // Identifiant du participant qui demande (son option --id).
+  // Identifier of the participant that asks (its --id option).
   int32 participant_id = 1;
 }
 
-// Réponse : un état, plus la tâche quand il y en a une.
+// Response: a state, plus the task when there is one.
 message GetTrainingTaskResponse {
-  // NOT_REGISTERED, NO_TASK ou TASK.
+  // NOT_REGISTERED, NO_TASK or TASK.
   TaskState state = 1;
-  // La tâche à exécuter ; présente seulement si state = TASK_STATE_TASK.
+  // The task to run; present only if state = TASK_STATE_TASK.
   TrainingTask task = 2;
 }
 
 // --- SubmitTrainingResult ---
 
-// Résultat local d'un participant pour un round.
+// Local result of a participant for a round.
 message SubmitTrainingResultRequest {
-  // Identifiant du participant qui envoie le résultat.
+  // Identifier of the participant that sends the result.
   int32 participant_id = 1;
-  // Job de la tâche reçue (TrainingTask.job_id).
+  // Job of the received task (TrainingTask.job_id).
   int32 job_id = 2;
-  // Round de la tâche reçue (TrainingTask.round).
+  // Round of the received task (TrainingTask.round).
   int32 round = 3;
-  // Modèle local calculé (ex. [w0 = 10.0]) : des paramètres, jamais les données locales.
+  // Computed local model (e.g. [w0 = 10.0]): parameters, never the local data.
   Model local_model = 4;
 }
 
-// Réponse du coordinateur au résultat.
+// Coordinator's response to the result.
 message SubmitTrainingResultResponse {
-  // true si le résultat est pris en compte pour le round ; false s'il est ignoré.
+  // true if the result counts for the round; false if it is ignored.
   bool accepted = 1;
-  // Explication, ex. "résultat 1/2 reçu" ou "ignoré : le round courant est 2".
+  // Explanation, e.g. "result 1/2 received for round 1" or "ignored: the current round is 2".
   string message = 2;
 }
 
 // --- GetTrainingStatus ---
 
-// Job à consulter.
+// Job to look up.
 message GetTrainingStatusRequest {
-  // Identifiant du job.
+  // Identifier of the job.
   int32 job_id = 1;
 }
 
-// État complet d'un job (lu dans la classe Job du coordinateur).
+// Full state of a job (read from the coordinator's Job class).
 message GetTrainingStatusResponse {
-  // Identifiant du job.
+  // Identifier of the job.
   int32 job_id = 1;
-  // Statut du job.
+  // Status of the job.
   Status status = 2;
-  // Round courant (0 tant que le job n'est pas démarré).
+  // Current round (0 as long as the job has not been started).
   int32 current_round = 3;
-  // Nombre total de rounds.
+  // Total number of rounds.
   int32 num_rounds = 4;
-  // Taux d'apprentissage du job.
+  // Learning rate of the job.
   float learning_rate = 5;
-  // Participants du job (vide tant que le job n'est pas démarré).
+  // Participants of the job (empty as long as the job has not been started).
   repeated int32 participant_ids = 6;
-  // Nombre de résultats reçus pour le round courant (sur le nombre de participants du job).
+  // Number of results received for the current round (out of the number of participants of the job).
   int32 results_received = 7;
-  // Modèle global actuel ; c'est le résultat final quand le job est FINISHED.
+  // Current global model; it is the final result when the job is FINISHED.
   Model global_model = 8;
-  // Motif de l'échec quand le job est FAILED (ex. délai du round dépassé) ; vide sinon.
+  // Failure reason when the job is FAILED (e.g. round timeout exceeded); empty otherwise.
   string failure_reason = 9;
 }

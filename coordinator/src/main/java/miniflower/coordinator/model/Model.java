@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.StringJoiner;
 
 /**
- * Modèle (global ou local) : une liste d'au moins un paramètre (multiplicité 1..*).
- * Un modèle est immuable : chaque agrégation produit un nouveau modèle.
+ * Model (global or local): a list of at least one parameter (multiplicity 1..*).
+ * A model is immutable: each aggregation produces a new model.
  */
 public class Model {
 
@@ -14,17 +14,17 @@ public class Model {
 
     public Model(List<Param> listOfParam) {
         if (listOfParam == null || listOfParam.isEmpty()) {
-            throw new IllegalArgumentException("Un modèle doit contenir au moins un paramètre.");
+            throw new IllegalArgumentException("A model must contain at least one parameter.");
         }
         this.listOfParam = List.copyOf(listOfParam);
     }
 
-    /** Paramètres du modèle (liste non modifiable). */
+    /** Parameters of the model (unmodifiable list). */
     public List<Param> getParams() {
         return listOfParam;
     }
 
-    /** Valeurs des paramètres, dans l'ordre (w0, w1, ...). Le tableau renvoyé est une copie. */
+    /** Values of the parameters, in order (w0, w1, ...). The returned array is a copy. */
     public float[] toArray() {
         float[] values = new float[listOfParam.size()];
         for (int i = 0; i < values.length; i++) {
@@ -34,12 +34,12 @@ public class Model {
     }
 
     /**
-     * Crée un modèle à partir d'un tableau de valeurs.
-     * Les paramètres sont nommés "w0", "w1", ... dans l'ordre du tableau.
+     * Creates a model from an array of values.
+     * The parameters are named "w0", "w1", ... in the order of the array.
      */
     public static Model fromArray(float[] values) {
         if (values == null || values.length == 0) {
-            throw new IllegalArgumentException("Impossible de créer un modèle sans valeur.");
+            throw new IllegalArgumentException("Cannot create a model without any value.");
         }
         List<Param> params = new ArrayList<>(values.length);
         for (int i = 0; i < values.length; i++) {
@@ -48,7 +48,7 @@ public class Model {
         return new Model(params);
     }
 
-    /** Exemple : [w0 = 20.0]. */
+    /** Example: [w0 = 20.0]. */
     @Override
     public String toString() {
         StringJoiner joiner = new StringJoiner(", ", "[", "]");

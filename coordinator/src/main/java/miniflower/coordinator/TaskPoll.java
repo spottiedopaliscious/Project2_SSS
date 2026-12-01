@@ -3,27 +3,27 @@ package miniflower.coordinator;
 import java.util.Objects;
 
 /**
- * Réponse de {@link Coordinator#getTrainingTask(int)} : l'un des 3 états, plus la tâche s'il y en a une.
+ * Answer of {@link Coordinator#getTrainingTask(int)}: one of the 3 states, plus the task if there is one.
  *
- * @param state état de la demande
- * @param task  la tâche remise ; présente seulement si {@code state == TASK}
+ * @param state state of the request
+ * @param task  the task handed over; present only if {@code state == TASK}
  */
 public record TaskPoll(State state, TrainingTask task) {
 
-    /** Les 3 réponses possibles à « as-tu une tâche pour moi ? ». */
+    /** The 3 possible answers to "do you have a task for me?". */
     public enum State {
-        /** Aucun participant inscrit avec cet id. */
+        /** No participant registered with this id. */
         NOT_REGISTERED,
-        /** Inscrit, mais aucune tâche à remettre. */
+        /** Registered, but no task to hand over. */
         NO_TASK,
-        /** Une tâche est remise. */
+        /** A task is handed over. */
         TASK
     }
 
     public TaskPoll {
         Objects.requireNonNull(state, "state");
         if ((state == State.TASK) != (task != null)) {
-            throw new IllegalArgumentException("Une tâche est jointe si et seulement si l'état est TASK.");
+            throw new IllegalArgumentException("A task is attached if and only if the state is TASK.");
         }
     }
 }

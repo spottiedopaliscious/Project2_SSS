@@ -5,17 +5,17 @@ import java.util.List;
 import miniflower.coordinator.model.Model;
 
 /**
- * Façon de combiner les résultats locaux des participants en un modèle global.
- * Chaque résultat est un vecteur de paramètres ; l'agrégation se fait composante par composante.
+ * How the participants' local results are combined into a global model.
+ * Each result is a vector of parameters; the aggregation is done component by component.
  */
 public interface AggregationStrategy {
 
     /**
-     * Agrège les résultats locaux.
+     * Aggregates the local results.
      *
-     * @param results un vecteur par participant, tous de la même taille (au moins un vecteur)
-     * @return le nouveau modèle global
-     * @throws IllegalArgumentException si la liste est vide ou si les tailles diffèrent
+     * @param results one vector per participant, all of the same size (at least one vector)
+     * @return the new global model
+     * @throws IllegalArgumentException if the list is empty or if the sizes differ
      */
     Model aggregate(List<float[]> results);
 }

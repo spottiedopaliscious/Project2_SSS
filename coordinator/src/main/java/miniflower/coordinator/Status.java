@@ -1,17 +1,17 @@
 package miniflower.coordinator;
 
 /**
- * États possibles d'un {@link Job} ou d'une {@link Task}.
+ * Possible states of a {@link Job} or of a {@link Task}.
  */
 public enum Status {
-    /** Créé, pas encore démarré (job), ou déposée dans la file du participant, pas encore remise (tâche). */
+    /** Created, not started yet (job), or put in the participant's queue, not handed over yet (task). */
     PENDING,
-    /** En cours : job démarré, ou tâche remise au participant via GetTrainingTask. */
+    /** In progress: job started, or task handed over to the participant via GetTrainingTask. */
     IN_PROGRESS,
-    /** Terminé avec succès (job), ou résultat accepté (tâche). */
+    /** Finished successfully (job), or result accepted (task). */
     FINISHED,
-    /** Arrêté volontairement (prévu par le diagramme, non utilisé). */
+    /** Stopped on purpose (planned in the diagram, not used). */
     STOPPED,
-    /** Échec : délai du round dépassé, participant retiré ou erreur d'agrégation. */
+    /** Failed: round timeout exceeded, participant removed or aggregation error. */
     FAILED
 }

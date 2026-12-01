@@ -1,11 +1,11 @@
 package miniflower.monolith;
 
 /**
- * Types de tâche qu'un participant peut recevoir.
+ * Types of task a participant can receive.
  */
 public enum TaskType {
-    /** Entraîner le modèle localement et renvoyer le résultat. */
+    /** Train the model locally and send back the result. */
     TRAIN,
-    /** Arrêter proprement le thread du participant. */
+    /** Stop the participant's thread cleanly. */
     STOP
 }

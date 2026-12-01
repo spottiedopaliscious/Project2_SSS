@@ -3,7 +3,7 @@ package miniflower.monolith.model;
 import java.util.Objects;
 
 /**
- * Implémentation concrète d'un paramètre : un couple (type, valeur). Objet immuable.
+ * Concrete implementation of a parameter: a (type, value) pair. Immutable object.
  */
 public class ModelParam implements Param {
 
@@ -25,7 +25,7 @@ public class ModelParam implements Param {
         return value;
     }
 
-    /** Méthode du diagramme, conservée : renvoie la même valeur que {@link #getValue()}. */
+    /** Method from the diagram, kept: returns the same value as {@link #getValue()}. */
     public float getParamValue() {
         return value;
     }

@@ -10,14 +10,14 @@
     <packaging>jar</packaging>
 
     <name>Mini Flower - coordinateur</name>
-    <description>Service coordinateur (serveur gRPC) du mini framework d'apprentissage fédéré.</description>
+    <description>Coordinator service (gRPC server) of the mini federated learning framework.</description>
 
     <properties>
         <maven.compiler.release>17</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
-        <!-- gRPC et Protocol Buffers : protoc et protobuf-java doivent avoir la même version -->
+        <!-- gRPC and Protocol Buffers: protoc and protobuf-java must have the same version -->
         <grpc.version>1.85.1</grpc.version>
         <protobuf.version>4.36.2</protobuf.version>
         <junit.version>6.1.3</junit.version>
@@ -34,7 +34,7 @@
 
     <dependencyManagement>
         <dependencies>
-            <!-- Fixe la version de protobuf-java (gRPC en apporte une plus ancienne) -->
+            <!-- Pins the protobuf-java version (gRPC brings an older one) -->
             <dependency>
                 <groupId>com.google.protobuf</groupId>
                 <artifactId>protobuf-bom</artifactId>
@@ -60,22 +60,22 @@
     </dependencyManagement>
 
     <dependencies>
-        <!-- Messages Protocol Buffers -->
+        <!-- Protocol Buffers messages -->
         <dependency>
             <groupId>com.google.protobuf</groupId>
             <artifactId>protobuf-java</artifactId>
         </dependency>
-        <!-- Lien entre gRPC et les messages protobuf -->
+        <!-- Link between gRPC and the protobuf messages -->
         <dependency>
             <groupId>io.grpc</groupId>
             <artifactId>grpc-protobuf</artifactId>
         </dependency>
-        <!-- Classes de base du service généré (CoordinatorServiceGrpc) -->
+        <!-- Base classes of the generated service (CoordinatorServiceGrpc) -->
         <dependency>
             <groupId>io.grpc</groupId>
             <artifactId>grpc-stub</artifactId>
         </dependency>
-        <!-- Transport réseau du serveur gRPC (Netty, sans conflit de version) -->
+        <!-- Network transport of the gRPC server (Netty, without a version conflict) -->
         <dependency>
             <groupId>io.grpc</groupId>
             <artifactId>grpc-netty-shaded</artifactId>
@@ -88,7 +88,7 @@
             <artifactId>junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- Serveur et client gRPC « en mémoire », sans port réseau -->
+        <!-- "In-memory" gRPC server and client, without a network port -->
         <dependency>
             <groupId>io.grpc</groupId>
             <artifactId>grpc-inprocess</artifactId>
@@ -97,17 +97,17 @@
     </dependencies>
 
     <build>
-        <!-- Le jar produit s'appelle target/coordinator.jar -->
+        <!-- The jar produced is called target/coordinator.jar -->
         <finalName>coordinator</finalName>
 
         <plugins>
             <!--
-                Génère le code Java à partir de ../proto/federated.proto pendant la phase
-                generate-sources (commande : mvn generate-sources) :
-                  - messages : target/generated-sources/protobuf (classe miniflower.grpc.FederatedProto) ;
-                  - service  : classe miniflower.grpc.CoordinatorServiceGrpc.
-                protoc et le plugin gRPC sont téléchargés depuis Maven Central :
-                rien à installer sur le système.
+                Generates the Java code from ../proto/federated.proto during the
+                generate-sources phase (command: mvn generate-sources):
+                  - messages: target/generated-sources/protobuf (class miniflower.grpc.FederatedProto);
+                  - service : class miniflower.grpc.CoordinatorServiceGrpc.
+                protoc and the gRPC plugin are downloaded from Maven Central:
+                nothing to install on the system.
             -->
             <plugin>
                 <groupId>io.github.ascopes</groupId>
@@ -171,9 +171,9 @@
                 <version>${maven-install-plugin.version}</version>
             </plugin>
             <!--
-                Pendant "mvn package" : remplace target/coordinator.jar par un jar autonome
-                qui contient aussi toutes les dépendances (gRPC, protobuf, Netty).
-                Lancement : java -jar target/coordinator.jar
+                During "mvn package": replaces target/coordinator.jar with a standalone jar
+                that also contains all the dependencies (gRPC, protobuf, Netty).
+                Run it with: java -jar target/coordinator.jar
             -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -188,14 +188,14 @@
                         <configuration>
                             <createDependencyReducedPom>false</createDependencyReducedPom>
                             <transformers>
-                                <!-- Fusionne les fichiers META-INF/services : gRPC y trouve son transport réseau -->
+                                <!-- Merges the META-INF/services files: gRPC finds its network transport there -->
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                                     <mainClass>miniflower.coordinator.server.CoordinatorServer</mainClass>
                                 </transformer>
                             </transformers>
                             <filters>
-                                <!-- Fichiers propres à chaque bibliothèque, inutiles (ou gênants) dans un jar unique -->
+                                <!-- Files specific to each library, useless (or harmful) in a single jar -->
                                 <filter>
                                     <artifact>*:*</artifact>
                                     <excludes>
@@ -204,7 +204,7 @@
                                         <exclude>META-INF/*.RSA</exclude>
                                         <exclude>module-info.class</exclude>
                                         <exclude>META-INF/versions/*/module-info.class</exclude>
-                                        <!-- chaque bibliothèque a son manifeste ; celui du jar final est recréé ci-dessus -->
+                                        <!-- each library has its manifest; the one of the final jar is recreated above -->
                                         <exclude>META-INF/MANIFEST.MF</exclude>
                                     </excludes>
                                 </filter>

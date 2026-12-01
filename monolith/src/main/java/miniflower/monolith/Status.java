@@ -1,17 +1,17 @@
 package miniflower.monolith;
 
 /**
- * États possibles d'un {@link Job} ou d'une {@link Task}.
+ * Possible states of a {@link Job} or of a {@link Task}.
  */
 public enum Status {
-    /** Créé, pas encore démarré (job) ou pas encore envoyé (tâche). */
+    /** Created, not started yet (job) or not sent yet (task). */
     PENDING,
-    /** En cours : job démarré, ou tâche envoyée au participant. */
+    /** In progress: job started, or task sent to the participant. */
     IN_PROGRESS,
-    /** Terminé avec succès. */
+    /** Finished successfully. */
     FINISHED,
-    /** Arrêté volontairement (prévu par le diagramme, non utilisé par le monolithe). */
+    /** Stopped on purpose (planned in the diagram, not used by the monolith). */
     STOPPED,
-    /** Échec, par exemple quand un participant est retiré pendant le job. */
+    /** Failed, for example when a participant is removed during the job. */
     FAILED
 }

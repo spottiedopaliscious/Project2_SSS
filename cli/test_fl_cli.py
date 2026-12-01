@@ -1,9 +1,9 @@
-"""Tests du Management Client (unittest, sans réseau).
+"""Tests of the Management Client (unittest, without a network).
 
-Un faux stub remplace le coordinateur : il renvoie des réponses écrites à l'avance (ou lève
-des erreurs gRPC) et garde tous les appels reçus.
+A fake stub replaces the coordinator: it returns responses written in advance (or raises
+gRPC errors) and keeps all the calls it receives.
 
-Lancement, depuis la racine du dépôt (code généré avec scripts/gen_python.sh) :
+Run them from the root of the repository (code generated with scripts/gen_python.sh):
     python -m unittest discover -s cli -v
 """
 
@@ -19,7 +19,7 @@ from fl_cli import pb
 
 
 class FakeRpcError(grpc.RpcError):
-    """Erreur gRPC simulée, comme celles que renvoie le coordinateur."""
+    """Simulated gRPC error, like the ones the coordinator returns."""
 
     def __init__(self, code, details=""):
         super().__init__()
@@ -34,14 +34,14 @@ class FakeRpcError(grpc.RpcError):
 
 
 class FakeStub:
-    """Faux stub du coordinateur : les méthodes de CoordinatorServiceStub utilisées par la CLI.
+    """Fake stub of the coordinator: the CoordinatorServiceStub methods used by the CLI.
 
-    Pour chaque RPC, on donne une réponse, une erreur à lever, ou une liste (un élément par appel).
+    For each RPC, a response is given, an error to raise, or a list (one item per call).
     """
 
     def __init__(self, **responses):
         self.responses = responses
-        # Tous les appels reçus, dans l'ordre : (nom du RPC, requête, timeout).
+        # All the calls received, in order: (RPC name, request, timeout).
         self.calls = []
 
     def _call(self, name, request, timeout):
@@ -70,7 +70,7 @@ class FakeStub:
 
 
 def run_cli(argv, stub):
-    """Lance la CLI avec le faux stub. Renvoie (code de sortie, sortie standard, sortie d'erreur)."""
+    """Runs the CLI with the fake stub. Returns (exit code, standard output, error output)."""
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         code = fl_cli.main(argv, stub=stub)
@@ -79,7 +79,7 @@ def run_cli(argv, stub):
 
 def status_response(status, current_round=1, num_rounds=1, results=2, weights=(20.0,),
                     learning_rate=1.0, participants=(1, 2), reason=""):
-    """Une réponse de GetTrainingStatus, comme celle du coordinateur."""
+    """A GetTrainingStatus response, like the coordinator's."""
     params = [pb.ModelParam(type=f"w{i}", value=w) for i, w in enumerate(weights)]
     return pb.GetTrainingStatusResponse(
         job_id=1, status=status, current_round=current_round, num_rounds=num_rounds,
@@ -89,12 +89,12 @@ def status_response(status, current_round=1, num_rounds=1, results=2, weights=(2
 
 FINISHED = status_response(pb.STATUS_FINISHED)
 FAILED = status_response(pb.STATUS_FAILED, results=1, weights=(0.0,),
-                         reason="round 1 : délai de 30 s dépassé, pas de réponse de : [2]")
+                         reason="round 1: timeout of 30 s exceeded, no answer from: [2]")
 PENDING = status_response(pb.STATUS_PENDING, current_round=0, results=0, weights=(0.0,), participants=())
 
 
 class CommandsTest(unittest.TestCase):
-    """Chaque commande appelle le bon RPC, une seule fois, avec les bons champs."""
+    """Each command calls the right RPC, only once, with the right fields."""
 
     def assert_one_call(self, stub, name, request):
         self.assertEqual(stub.calls, [(name, request, fl_cli.RPC_TIMEOUT)])
@@ -107,27 +107,27 @@ class CommandsTest(unittest.TestCase):
         self.assertEqual(code, fl_cli.EXIT_OK)
         self.assert_one_call(stub, "RegisterParticipant",
                              pb.RegisterParticipantRequest(participant_id=1, name="A"))
-        self.assertEqual(out, "Participant inscrit : id 1, nom A.\n")
+        self.assertEqual(out, "Participant registered: id 1, name A.\n")
         self.assertEqual(err, "")
 
-    def test_list_affiche_un_tableau_id_nom(self):
+    def test_list_shows_an_id_name_table(self):
         stub = FakeStub(ListParticipants=pb.ListParticipantsResponse(participants=[
             pb.ParticipantInfo(participant_id=1, name="A"),
-            pb.ParticipantInfo(participant_id=12, name="Hôpital B")]))
+            pb.ParticipantInfo(participant_id=12, name="Hospital B")]))
         code, out, _ = run_cli(["list"], stub)
 
         self.assertEqual(code, fl_cli.EXIT_OK)
         self.assert_one_call(stub, "ListParticipants", pb.ListParticipantsRequest())
-        self.assertEqual(out, "2 participant(s) inscrit(s) :\n"
-                              "  id | nom\n"
-                              "  ---+----------\n"
+        self.assertEqual(out, "2 participant(s) registered:\n"
+                              "  id | name\n"
+                              "  ---+-----------\n"
                               "  1  | A\n"
-                              "  12 | Hôpital B\n")
+                              "  12 | Hospital B\n")
 
-    def test_list_vide(self):
+    def test_empty_list(self):
         stub = FakeStub(ListParticipants=pb.ListParticipantsResponse())
         _, out, _ = run_cli(["list"], stub)
-        self.assertEqual(out, "Aucun participant inscrit.\n")
+        self.assertEqual(out, "No participant registered.\n")
 
     def test_create_job(self):
         stub = FakeStub(CreateJob=pb.CreateJobResponse(job_id=4))
@@ -135,10 +135,10 @@ class CommandsTest(unittest.TestCase):
 
         self.assertEqual(code, fl_cli.EXIT_OK)
         self.assert_one_call(stub, "CreateJob", pb.CreateJobRequest(num_rounds=3, learning_rate=0.5))
-        self.assertIn("Job créé : job_id = 4 (3 round(s), learningRate = 0.5, statut PENDING).", out)
+        self.assertIn("Job created: job_id = 4 (3 round(s), learningRate = 0.5, status PENDING).", out)
         self.assertIn("python cli/fl_cli.py start --job 4", out)
 
-    def test_create_job_learning_rate_1_par_defaut(self):
+    def test_create_job_learning_rate_1_by_default(self):
         stub = FakeStub(CreateJob=pb.CreateJobResponse(job_id=1))
         run_cli(["create-job", "--rounds", "1"], stub)
         self.assert_one_call(stub, "CreateJob", pb.CreateJobRequest(num_rounds=1, learning_rate=1.0))
@@ -150,7 +150,7 @@ class CommandsTest(unittest.TestCase):
 
         self.assertEqual(code, fl_cli.EXIT_OK)
         self.assert_one_call(stub, "StartTraining", pb.StartTrainingRequest(job_id=1))
-        self.assertIn("Job 1 démarré : statut IN_PROGRESS, 2 participant(s) : [1, 2].", out)
+        self.assertIn("Job 1 started: status IN_PROGRESS, 2 participant(s): [1, 2].", out)
 
     def test_status(self):
         stub = FakeStub(GetTrainingStatus=FINISHED)
@@ -158,24 +158,24 @@ class CommandsTest(unittest.TestCase):
 
         self.assertEqual(code, fl_cli.EXIT_OK)
         self.assert_one_call(stub, "GetTrainingStatus", pb.GetTrainingStatusRequest(job_id=1))
-        self.assertIn("Résultat final : w0 = 20.0", out)
+        self.assertIn("Final result: w0 = 20.0", out)
 
-    def test_option_coordinator_avant_ou_apres_la_commande(self):
+    def test_coordinator_option_before_or_after_the_command(self):
         self.assertEqual(fl_cli.parse_args(["list"]).coordinator, "localhost:50051")
         self.assertEqual(fl_cli.parse_args(["--coordinator", "host:1", "list"]).coordinator, "host:1")
         self.assertEqual(fl_cli.parse_args(["status", "--job", "1", "--coordinator", "host:2"]).coordinator,
                          "host:2")
 
-    def test_l_adresse_changee_est_reprise_dans_la_commande_suggeree(self):
+    def test_changed_address_is_repeated_in_the_suggested_command(self):
         stub = FakeStub(CreateJob=pb.CreateJobResponse(job_id=2))
         _, out, _ = run_cli(["create-job", "--rounds", "1", "--coordinator", "localhost:50052"], stub)
         self.assertIn("python cli/fl_cli.py start --job 2 --coordinator localhost:50052", out)
 
-    def test_option_invalide_aucun_appel_et_code_2(self):
+    def test_invalid_option_no_call_and_code_2(self):
         for argv in (["create-job", "--rounds", "abc"],
-                     ["start", "--job", "99999999999"],   # hors des limites d'un int32
-                     ["register", "--id", "1"],           # --name manquant
-                     []):                                 # commande manquante
+                     ["start", "--job", "99999999999"],   # out of the int32 range
+                     ["register", "--id", "1"],           # --name missing
+                     []):                                 # command missing
             with self.subTest(argv=argv):
                 stub = FakeStub()
                 with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as raised:
@@ -185,52 +185,52 @@ class CommandsTest(unittest.TestCase):
 
 
 class StatusDisplayTest(unittest.TestCase):
-    """L'affichage de la commande status."""
+    """The display of the status command."""
 
-    def test_finished_affiche_le_resultat_final(self):
+    def test_finished_shows_the_final_result(self):
         self.assertEqual(fl_cli.format_status(FINISHED),
                          "Job 1\n"
-                         "  Statut          : FINISHED\n"
-                         "  Round           : 1 / 1\n"
-                         "  learningRate    : 1.0\n"
-                         "  Participants    : [1, 2]\n"
-                         "  Résultats reçus : 2 / 2 pour le round 1\n"
-                         "  Modèle global   : [w0 = 20.0]\n"
-                         "Résultat final : w0 = 20.0")
+                         "  Status           : FINISHED\n"
+                         "  Round            : 1 / 1\n"
+                         "  learningRate     : 1.0\n"
+                         "  Participants     : [1, 2]\n"
+                         "  Results received : 2 / 2 for round 1\n"
+                         "  Global model     : [w0 = 20.0]\n"
+                         "Final result: w0 = 20.0")
 
-    def test_failed_affiche_le_motif(self):
+    def test_failed_shows_the_reason(self):
         text = fl_cli.format_status(FAILED)
-        self.assertIn("  Statut          : FAILED\n", text)
-        self.assertIn("  Résultats reçus : 1 / 2 pour le round 1\n", text)
+        self.assertIn("  Status           : FAILED\n", text)
+        self.assertIn("  Results received : 1 / 2 for round 1\n", text)
         self.assertTrue(text.endswith(
-            "\nMotif de l'échec : round 1 : délai de 30 s dépassé, pas de réponse de : [2]"))
-        self.assertNotIn("Résultat final", text)
+            "\nFailure reason: round 1: timeout of 30 s exceeded, no answer from: [2]"))
+        self.assertNotIn("Final result", text)
 
-    def test_in_progress_ni_resultat_final_ni_motif(self):
+    def test_in_progress_neither_final_result_nor_reason(self):
         text = fl_cli.format_status(status_response(pb.STATUS_IN_PROGRESS, 2, 3, 1, (10.0,), 0.5))
-        self.assertIn("  Statut          : IN_PROGRESS\n", text)
-        self.assertIn("  Round           : 2 / 3\n", text)
-        self.assertIn("  Résultats reçus : 1 / 2 pour le round 2\n", text)
-        self.assertNotIn("Résultat final", text)
-        self.assertNotIn("Motif", text)
+        self.assertIn("  Status           : IN_PROGRESS\n", text)
+        self.assertIn("  Round            : 2 / 3\n", text)
+        self.assertIn("  Results received : 1 / 2 for round 2\n", text)
+        self.assertNotIn("Final result", text)
+        self.assertNotIn("Failure reason", text)
 
     def test_pending(self):
         text = fl_cli.format_status(PENDING)
-        self.assertIn("  Statut          : PENDING\n", text)
-        self.assertIn("  Round           : 0 / 1 (job pas encore démarré)\n", text)
-        self.assertIn("  Participants    : aucun (fixés au démarrage du job)\n", text)
+        self.assertIn("  Status           : PENDING\n", text)
+        self.assertIn("  Round            : 0 / 1 (job not started yet)\n", text)
+        self.assertIn("  Participants     : none (fixed when the job starts)\n", text)
 
-    def test_valeurs_float_32_bits_arrondies(self):
-        # 0.1 et 17.5 voyagent en float 32 bits : 0.1 arrive comme 0.10000000149...
+    def test_32_bit_float_values_are_rounded(self):
+        # 0.1 and 17.5 travel as 32-bit floats: 0.1 arrives as 0.10000000149...
         text = fl_cli.format_status(status_response(pb.STATUS_FINISHED, 3, 3, weights=(17.5, 0.1),
                                                     learning_rate=0.1))
-        self.assertIn("  learningRate    : 0.1\n", text)
-        self.assertIn("  Modèle global   : [w0 = 17.5, w1 = 0.1]\n", text)
-        self.assertTrue(text.endswith("Résultat final : w0 = 17.5, w1 = 0.1"))
+        self.assertIn("  learningRate     : 0.1\n", text)
+        self.assertIn("  Global model     : [w0 = 17.5, w1 = 0.1]\n", text)
+        self.assertTrue(text.endswith("Final result: w0 = 17.5, w1 = 0.1"))
 
 
 class WatchTest(unittest.TestCase):
-    """La commande watch : une ligne à chaque changement, arrêt à FINISHED ou FAILED."""
+    """The watch command: one line at each change, stops at FINISHED or FAILED."""
 
     def watch(self, responses):
         stub = FakeStub(GetTrainingStatus=list(responses))
@@ -238,7 +238,7 @@ class WatchTest(unittest.TestCase):
             code, out, err = run_cli(["watch", "--job", "1"], stub)
         return code, out, err, stub, sleep
 
-    def test_affiche_seulement_les_changements_jusqu_a_finished(self):
+    def test_shows_only_the_changes_until_finished(self):
         responses = [PENDING, PENDING,
                      status_response(pb.STATUS_IN_PROGRESS, 1, 3, 0, (0.0,), 0.5),
                      status_response(pb.STATUS_IN_PROGRESS, 1, 3, 0, (0.0,), 0.5),
@@ -249,67 +249,67 @@ class WatchTest(unittest.TestCase):
         code, out, _, stub, sleep = self.watch(responses)
 
         self.assertEqual(code, fl_cli.EXIT_OK)
-        # 8 appels, tous à GetTrainingStatus pour le job 1, une pause de 1 s entre deux appels.
+        # 8 calls, all to GetTrainingStatus for job 1, a pause of 1 s between two calls.
         self.assertEqual(len(stub.calls), 8)
         self.assertTrue(all(name == "GetTrainingStatus" and request.job_id == 1
                             for name, request, _ in stub.calls))
         self.assertEqual(sleep.call_count, 7)
         sleep.assert_called_with(fl_cli.WATCH_INTERVAL)
-        # 6 changements sur 8 réponses : les deux répétitions ne sont pas réaffichées.
+        # 6 changes out of 8 responses: the two repetitions are not displayed again.
         lines = [line.split("] ", 1)[1] for line in out.splitlines() if line.startswith("[")]
         self.assertEqual(lines, [
-            "Job 1 : PENDING, pas encore démarré (en attente de la commande start)",
-            "Job 1 : IN_PROGRESS, round 1/3, résultats reçus 0/2, modèle global [w0 = 0.0]",
-            "Job 1 : IN_PROGRESS, round 1/3, résultats reçus 1/2, modèle global [w0 = 0.0]",
-            "Job 1 : IN_PROGRESS, round 2/3, résultats reçus 0/2, modèle global [w0 = 10.0]",
-            "Job 1 : IN_PROGRESS, round 3/3, résultats reçus 0/2, modèle global [w0 = 15.0]",
-            "Job 1 : FINISHED, round 3/3, résultats reçus 2/2, modèle global [w0 = 17.5]",
+            "Job 1: PENDING, not started yet (waiting for the start command)",
+            "Job 1: IN_PROGRESS, round 1/3, results received 0/2, global model [w0 = 0.0]",
+            "Job 1: IN_PROGRESS, round 1/3, results received 1/2, global model [w0 = 0.0]",
+            "Job 1: IN_PROGRESS, round 2/3, results received 0/2, global model [w0 = 10.0]",
+            "Job 1: IN_PROGRESS, round 3/3, results received 0/2, global model [w0 = 15.0]",
+            "Job 1: FINISHED, round 3/3, results received 2/2, global model [w0 = 17.5]",
         ])
-        self.assertTrue(out.endswith("Résultat final : w0 = 17.5\n"))
+        self.assertTrue(out.endswith("Final result: w0 = 17.5\n"))
 
-    def test_s_arrete_a_failed_avec_le_motif(self):
+    def test_stops_at_failed_with_the_reason(self):
         code, out, _, stub, _ = self.watch(
             [status_response(pb.STATUS_IN_PROGRESS, results=1, weights=(0.0,)), FAILED])
         self.assertEqual(code, fl_cli.EXIT_OK)
         self.assertEqual(len(stub.calls), 2)
         self.assertTrue(out.endswith(
-            "Motif de l'échec : round 1 : délai de 30 s dépassé, pas de réponse de : [2]\n"))
+            "Failure reason: round 1: timeout of 30 s exceeded, no answer from: [2]\n"))
 
-    def test_coordinateur_arrete_pendant_le_suivi(self):
+    def test_coordinator_stopped_during_the_watch(self):
         unavailable = FakeRpcError(grpc.StatusCode.UNAVAILABLE, "failed to connect to all addresses")
         code, _, err, _, _ = self.watch([PENDING, unavailable])
         self.assertEqual(code, fl_cli.EXIT_RPC_ERROR)
-        self.assertIn("coordinateur injoignable", err)
+        self.assertIn("coordinator unreachable", err)
 
 
 class ErrorTest(unittest.TestCase):
-    """Les erreurs gRPC deviennent un message compréhensible et un code de sortie différent de 0."""
+    """The gRPC errors become an understandable message and an exit code other than 0."""
 
-    # (commande, RPC appelé, erreur renvoyée par le coordinateur, début du message attendu)
+    # (command, RPC called, error returned by the coordinator, expected start of the message)
     CASES = [
         (["register", "--id", "1", "--name", "A"], "RegisterParticipant",
-         FakeRpcError(grpc.StatusCode.ALREADY_EXISTS, "L'id 1 est déjà utilisé."),
-         "Erreur : L'id 1 est déjà utilisé.\n(code gRPC ALREADY_EXISTS : cet élément existe déjà)"),
+         FakeRpcError(grpc.StatusCode.ALREADY_EXISTS, "Id 1 is already used."),
+         "Error: Id 1 is already used.\n(gRPC code ALREADY_EXISTS: this item already exists)"),
         (["status", "--job", "42"], "GetTrainingStatus",
-         FakeRpcError(grpc.StatusCode.NOT_FOUND, "Aucun job avec l'id 42."),
-         "Erreur : Aucun job avec l'id 42.\n(code gRPC NOT_FOUND : élément introuvable)"),
+         FakeRpcError(grpc.StatusCode.NOT_FOUND, "No job with id 42."),
+         "Error: No job with id 42.\n(gRPC code NOT_FOUND: item not found)"),
         (["start", "--job", "1"], "StartTraining",
          FakeRpcError(grpc.StatusCode.FAILED_PRECONDITION,
-                      "Impossible de démarrer le job 1 : aucun participant inscrit (il en faut au moins 1)."),
-         "Erreur : Impossible de démarrer le job 1 : aucun participant inscrit (il en faut au moins 1).\n"
-         "(code gRPC FAILED_PRECONDITION : action impossible dans l'état actuel)"),
+                      "Cannot start job 1: no participant registered (at least 1 is needed)."),
+         "Error: Cannot start job 1: no participant registered (at least 1 is needed).\n"
+         "(gRPC code FAILED_PRECONDITION: action not possible in the current state)"),
         (["create-job", "--rounds", "0"], "CreateJob",
-         FakeRpcError(grpc.StatusCode.INVALID_ARGUMENT, "Le nombre de rounds doit être au moins 1 (reçu : 0)."),
-         "Erreur : Le nombre de rounds doit être au moins 1 (reçu : 0).\n"
-         "(code gRPC INVALID_ARGUMENT : paramètre refusé par le coordinateur)"),
+         FakeRpcError(grpc.StatusCode.INVALID_ARGUMENT, "The number of rounds must be at least 1 (received: 0)."),
+         "Error: The number of rounds must be at least 1 (received: 0).\n"
+         "(gRPC code INVALID_ARGUMENT: parameter refused by the coordinator)"),
         (["list"], "ListParticipants",
          FakeRpcError(grpc.StatusCode.UNAVAILABLE, "failed to connect to all addresses"),
-         "Erreur : coordinateur injoignable à l'adresse localhost:50051. "
-         "Vérifiez qu'il est lancé et la valeur de --coordinator.\n"
-         "(code gRPC UNAVAILABLE : coordinateur indisponible)"),
+         "Error: coordinator unreachable at address localhost:50051. "
+         "Check that it is running and the value of --coordinator.\n"
+         "(gRPC code UNAVAILABLE: coordinator unavailable)"),
     ]
 
-    def test_codes_grpc_traduits_en_messages(self):
+    def test_grpc_codes_translated_into_messages(self):
         for argv, rpc, error, expected in self.CASES:
             with self.subTest(code=error.code().name):
                 stub = FakeStub(**{rpc: error})
@@ -321,26 +321,26 @@ class ErrorTest(unittest.TestCase):
                 self.assertEqual(err, expected + "\n")
                 self.assertNotIn("Traceback", err)
 
-    def test_unavailable_rappelle_l_adresse_utilisee(self):
+    def test_unavailable_repeats_the_address_used(self):
         stub = FakeStub(ListParticipants=FakeRpcError(grpc.StatusCode.UNAVAILABLE, "connection refused"))
         _, _, err = run_cli(["list", "--coordinator", "localhost:50052"], stub)
-        self.assertIn("injoignable à l'adresse localhost:50052", err)
+        self.assertIn("unreachable at address localhost:50052", err)
 
-    def test_delai_depasse(self):
+    def test_deadline_exceeded(self):
         message = fl_cli.error_message(FakeRpcError(grpc.StatusCode.DEADLINE_EXCEEDED, "Deadline Exceeded"),
                                        "localhost:50051")
-        self.assertEqual(message, "Erreur : le coordinateur (localhost:50051) n'a pas répondu dans les 5 s.\n"
-                                  "(code gRPC DEADLINE_EXCEEDED : pas de réponse dans le délai)")
+        self.assertEqual(message, "Error: the coordinator (localhost:50051) did not answer within 5 s.\n"
+                                  "(gRPC code DEADLINE_EXCEEDED: no answer within the delay)")
 
-    def test_code_inattendu_garde_le_message_du_serveur(self):
-        message = fl_cli.error_message(FakeRpcError(grpc.StatusCode.INTERNAL, "panne interne"), "x:1")
-        self.assertEqual(message, "Erreur : panne interne\n(code gRPC INTERNAL)")
+    def test_unexpected_code_keeps_the_server_message(self):
+        message = fl_cli.error_message(FakeRpcError(grpc.StatusCode.INTERNAL, "internal failure"), "x:1")
+        self.assertEqual(message, "Error: internal failure\n(gRPC code INTERNAL)")
 
     def test_ctrl_c(self):
         stub = FakeStub(GetTrainingStatus=KeyboardInterrupt())
         code, _, err = run_cli(["status", "--job", "1"], stub)
         self.assertEqual(code, fl_cli.EXIT_INTERRUPTED)
-        self.assertEqual(err, "Interrompu (Ctrl+C).\n")
+        self.assertEqual(err, "Interrupted (Ctrl+C).\n")
 
 
 if __name__ == "__main__":

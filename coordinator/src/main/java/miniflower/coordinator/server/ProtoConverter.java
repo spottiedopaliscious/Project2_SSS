@@ -14,12 +14,12 @@ import miniflower.coordinator.model.Param;
 import miniflower.grpc.FederatedProto;
 
 /**
- * Conversions entre les objets métier du coordinateur et les messages réseau générés à partir de
- * {@code proto/federated.proto}. Par exemple, {@code FederatedProto.TrainingTask} est le message réseau
- * et {@link TrainingTask} l'objet métier (décision D8).
+ * Conversions between the coordinator's business objects and the network messages generated from
+ * {@code proto/federated.proto}. For example, {@code FederatedProto.TrainingTask} is the network message
+ * and {@link TrainingTask} the business object (decision D8).
  *
- * <p>Les valeurs {@code *_UNSPECIFIED} des enums proto n'ont pas d'équivalent métier :
- * les recevoir est une erreur ({@link IllegalArgumentException}).</p>
+ * <p>The {@code *_UNSPECIFIED} values of the proto enums have no business equivalent:
+ * receiving them is an error ({@link IllegalArgumentException}).</p>
  */
 final class ProtoConverter {
 
@@ -39,7 +39,7 @@ final class ProtoConverter {
     }
 
     /**
-     * @throws IllegalArgumentException si le message ne contient aucun paramètre
+     * @throws IllegalArgumentException if the message contains no parameter
      */
     static Model fromProto(FederatedProto.Model message) {
         List<Param> params = new ArrayList<>(message.getParamsCount());
@@ -68,7 +68,7 @@ final class ProtoConverter {
             case STATUS_FINISHED -> Status.FINISHED;
             case STATUS_STOPPED -> Status.STOPPED;
             case STATUS_FAILED -> Status.FAILED;
-            default -> throw new IllegalArgumentException("Statut non précisé ou inconnu : " + status + ".");
+            default -> throw new IllegalArgumentException("Unspecified or unknown status: " + status + ".");
         };
     }
 
@@ -85,11 +85,11 @@ final class ProtoConverter {
         return switch (type) {
             case TASK_TYPE_TRAIN -> TaskType.TRAIN;
             case TASK_TYPE_STOP -> TaskType.STOP;
-            default -> throw new IllegalArgumentException("Type de tâche non précisé ou inconnu : " + type + ".");
+            default -> throw new IllegalArgumentException("Unspecified or unknown task type: " + type + ".");
         };
     }
 
-    // ----- Objets métier -> messages de réponse -----
+    // ----- Business objects -> response messages -----
 
     static FederatedProto.TaskState toProto(TaskPoll.State state) {
         return switch (state) {
@@ -113,7 +113,7 @@ final class ProtoConverter {
         return builder.build();
     }
 
-    /** Seulement l'id et le nom : le représentant ne contient aucune donnée locale. */
+    /** Only the id and the name: the representative contains no local data. */
     static FederatedProto.ParticipantInfo toProto(Node node) {
         return FederatedProto.ParticipantInfo.newBuilder()
                 .setParticipantId(node.getId())

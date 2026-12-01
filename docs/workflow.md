@@ -1,24 +1,24 @@
-# Workflow de développement
+# Development workflow
 
-Ce document est le livrable 5 : l'évolution du projet, de l'idée initiale au prototype final, en 7 étapes.
-Pour chaque étape : ce qui a été produit et, quand il y en a, les activités assistées par l'IA. Le détail des prompts
-utilisés est dans [`ai-prompts.md`](ai-prompts.md).
+This document is deliverable 5: the evolution of the project, from the initial idea to the final prototype, in 7 stages.
+For each stage: what was produced and, when there are any, the AI-assisted activities. The details of the prompts
+used are in [`ai-prompts.md`](ai-prompts.md).
 
-## Diagramme
+## Diagram
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 520, "nodeSpacing": 40, "rankSpacing": 45}}}%%
 flowchart TD
-    S1["<b>1. Analyse du problème</b><br/>13 – 20 nov.<br/><br/>Résumé du sujet, exigences, dépôt GitHub"]
-    S2["<b>2. Conception du monolithe</b><br/>20 nov.<br/><br/>Diagramme de classes, architecture monolithique"]
-    S3["<b>3. Implémentation du monolithe</b><br/>27 nov.<br/><br/>monolith/ : Java 17, Maven, 25 tests JUnit"]
-    S4["<b>4. Architecture distribuée</b><br/>27 nov.<br/><br/>Diagramme d'architecture distribuée"]
-    S5["<b>5. Conception du protocole</b><br/>27 nov.<br/><br/>proto/federated.proto : 1 service, 7 RPC unaires"]
-    S6["<b>6. Implémentation distribuée</b><br/>27 – 29 nov.<br/><br/>coordinator/ (Java, 34 tests), participant/ (Python, 10 tests), cli/ (Python, 23 tests)"]
-    S7["<b>7. Intégration et tests</b><br/>29 nov.<br/><br/>scripts/ (setup, démo, test d'intégration), démo complète, docs/, README"]
+    S1["<b>1. Problem analysis</b><br/>13 – 20 Nov.<br/><br/>Summary of the assignment, requirements, GitHub repository"]
+    S2["<b>2. Monolithic design</b><br/>20 Nov.<br/><br/>Class diagram, monolithic architecture"]
+    S3["<b>3. Monolithic implementation</b><br/>27 Nov.<br/><br/>monolith/: Java 17, Maven, 25 JUnit tests"]
+    S4["<b>4. Distributed architecture</b><br/>27 Nov.<br/><br/>Distributed architecture diagram"]
+    S5["<b>5. Protocol design</b><br/>27 Nov.<br/><br/>proto/federated.proto: 1 service, 7 unary RPCs"]
+    S6["<b>6. Distributed implementation</b><br/>27 – 29 Nov.<br/><br/>coordinator/ (Java, 34 tests), participant/ (Python, 10 tests), cli/ (Python, 23 tests)"]
+    S7["<b>7. Integration and testing</b><br/>29 Nov.<br/><br/>scripts/ (setup, demo, integration test), full demo, docs/, README"]
 
     S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7
-    S3 -. "réutilisation : Coordinator, Job,<br/>TrainingTask, stratégies d'agrégation" .-> S6
+    S3 -. "reuse: Coordinator, Job,<br/>TrainingTask, aggregation strategies" .-> S6
 
     classDef phase1 fill:#fff2cc,stroke:#d6b656,color:#000000
     classDef design fill:#dae8fc,stroke:#6c8ebf,color:#000000
@@ -28,25 +28,25 @@ flowchart TD
     class S6,S7 phase2
 ```
 
-Jaune : phase 1 (monolithe) · bleu : conception de la phase 2 · vert : implémentation et tests de la phase 2.
-Flèche pointillée : la réutilisation du code du monolithe dans le coordinateur.
+Yellow: phase 1 (monolith) · blue: design of phase 2 · green: implementation and testing of phase 2.
+Dashed arrow: the reuse of the monolith's code in the coordinator.
 
-## Détail des étapes
+## Stage details
 
-| # | Étape | Ce qui a été produit | Activités assistées par l'IA |
+| # | Stage | What was produced | AI-assisted activities |
 |---|---|---|---|
-| 1 | Analyse du problème | résumé du sujet, liste des exigences (gRPC + Protocol Buffers, 2 langages, processus indépendants, 2 implémentations), dépôt GitHub | — |
-| 2 | Conception du monolithe | [diagramme de classes](class-diagram.png), [architecture monolithique](architecture-monolith.png) | — |
-| 3 | Implémentation du monolithe | `monolith/` : un thread par participant, rounds pilotés par les résultats, 25 tests | génération du code Java |
-| 4 | Architecture distribuée | [architecture distribuée](architecture-distributed.png) : coordinateur Java, participants et CLI Python | — |
-| 5 | Conception du protocole | [`proto/federated.proto`](../proto/federated.proto), [correspondance classes ↔ protobuf](protobuf-mapping.md) | génération du code du contrat : les 7 RPC et leurs messages |
-| 6 | Implémentation distribuée | `coordinator/` (serveur gRPC, `ProtoConverter`, délai par round, 34 tests), `participant/` (10 tests), `cli/` (23 tests) | génération du serveur Java et des clients Python |
-| 7 | Intégration et tests | `scripts/` (setup, démo, test d'intégration en 5 scénarios), démo complète (résultat 20), `docs/`, README | — |
+| 1 | Problem analysis | summary of the assignment, list of the requirements (gRPC + Protocol Buffers, 2 languages, independent processes, 2 implementations), GitHub repository | — |
+| 2 | Monolithic design | [class diagram](class-diagram.png), [monolithic architecture](architecture-monolith.png) | — |
+| 3 | Monolithic implementation | `monolith/`: one thread per participant, rounds driven by the results, 25 tests | generation of the Java code |
+| 4 | Distributed architecture | [distributed architecture](architecture-distributed.png): Java coordinator, Python participants and CLI | — |
+| 5 | Protocol design | [`proto/federated.proto`](../proto/federated.proto), [class ↔ protobuf mapping](protobuf-mapping.md) | generation of the contract code: the 7 RPCs and their messages |
+| 6 | Distributed implementation | `coordinator/` (gRPC server, `ProtoConverter`, delay per round, 34 tests), `participant/` (10 tests), `cli/` (23 tests) | generation of the Java server and of the Python clients |
+| 7 | Integration and testing | `scripts/` (setup, demo, integration test with 5 scenarios), full demo (result 20), `docs/`, README | — |
 
-## Évolution de la conception
+## How the design evolved
 
-- **Du monolithe au distribué :** chaque thread du monolithe devient un processus, et chaque appel de méthode
-  devient un appel gRPC. `MonolithApp` devient la CLI, le `Coordinator` devient le Coordinator Service, chaque `Node`
-  devient un Participant Service. La logique du `Coordinator` est réutilisée telle quelle.
-- **Point faible corrigé :** dans le monolithe, un participant qui ne répond pas bloque le job en `IN_PROGRESS`.
-  Le coordinateur distribué ajoute un délai par round (`--round-timeout`, 30 s par défaut) : au-delà, le job passe en `FAILED`.
+- **From the monolith to the distributed version:** each thread of the monolith becomes a process, and each method call
+  becomes a gRPC call. `MonolithApp` becomes the CLI, the `Coordinator` becomes the Coordinator Service, each `Node`
+  becomes a Participant Service. The logic of the `Coordinator` is reused as is.
+- **Weakness fixed:** in the monolith, a participant that does not answer leaves the job stuck in `IN_PROGRESS`.
+  The distributed coordinator adds a delay per round (`--round-timeout`, 30 s by default): beyond it, the job becomes `FAILED`.

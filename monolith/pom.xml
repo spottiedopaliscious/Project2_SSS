@@ -10,7 +10,7 @@
     <packaging>jar</packaging>
 
     <name>Mini Flower - monolithe</name>
-    <description>Version monolithique d'un mini framework d'apprentissage fédéré.</description>
+    <description>Monolithic version of a mini federated learning framework.</description>
 
     <properties>
         <maven.compiler.release>17</maven.compiler.release>
@@ -48,7 +48,7 @@
     </dependencies>
 
     <build>
-        <!-- Le jar produit s'appelle target/monolith.jar -->
+        <!-- The jar produced is called target/monolith.jar -->
         <finalName>monolith</finalName>
 
         <plugins>
@@ -85,7 +85,7 @@
                 <configuration>
                     <archive>
                         <manifest>
-                            <!-- Permet de lancer : java -jar target/monolith.jar -->
+                            <!-- Makes it possible to run: java -jar target/monolith.jar -->
                             <mainClass>miniflower.monolith.MonolithApp</mainClass>
                         </manifest>
                     </archive>

@@ -10,17 +10,17 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import miniflower.coordinator.model.Model;
 
 /**
- * Un entraînement fédéré : ses rounds, son statut, les tâches envoyées,
- * les résultats du round courant et le modèle global.
+ * A federated training: its rounds, its status, the tasks sent,
+ * the results of the current round and the global model.
  *
- * <p>Composition : un job est créé uniquement par le {@link Coordinator}
- * (constructeur visible dans le paquetage seulement), et ses tâches lui appartiennent.
- * Les méthodes de mise à jour sont elles aussi réservées au paquetage :
- * seul le coordinateur les appelle, toujours sous son verrou.</p>
+ * <p>Composition: a job is created only by the {@link Coordinator}
+ * (constructor visible in the package only), and its tasks belong to it.
+ * The update methods are package-private too:
+ * only the coordinator calls them, always under its lock.</p>
  */
 public class Job {
 
-    /** Modèle initial : un seul paramètre, w0 = 0.0. */
+    /** Initial model: a single parameter, w0 = 0.0. */
     private static final float[] INITIAL_MODEL = {0.0f};
 
     private final int jobId;
@@ -29,22 +29,22 @@ public class Job {
     private volatile int currentRound;
     private volatile Model globalModel;
     private final List<TrainingTask> tasks = new CopyOnWriteArrayList<>();
-    /** Résultats du round courant uniquement, indexés par identifiant de participant. */
+    /** Results of the current round only, indexed by participant identifier. */
     private final Map<Integer, float[]> results = new ConcurrentHashMap<>();
     private final float learningRate;
-    /** Participants inscrits au moment du démarrage du job (liste non modifiable). */
+    /** Participants registered when the job was started (unmodifiable list). */
     private volatile List<Integer> participantIds = List.of();
-    /** Heure de début du round courant, en millisecondes (horloge du coordinateur). */
+    /** Start time of the current round, in milliseconds (coordinator's clock). */
     private volatile long roundStartMillis;
-    /** Motif de l'échec quand le job est FAILED ; {@code null} sinon. */
+    /** Failure reason when the job is FAILED; {@code null} otherwise. */
     private volatile String failureReason;
 
     Job(int jobId, int numRounds, float learningRate) {
         if (numRounds < 1) {
-            throw new IllegalArgumentException("Le nombre de rounds doit être au moins 1 (reçu : " + numRounds + ").");
+            throw new IllegalArgumentException("The number of rounds must be at least 1 (received: " + numRounds + ").");
         }
         if (!(learningRate > 0) || Float.isInfinite(learningRate)) {
-            throw new IllegalArgumentException("Le learningRate doit être un nombre strictement positif (reçu : " + learningRate + ").");
+            throw new IllegalArgumentException("The learningRate must be a strictly positive number (received: " + learningRate + ").");
         }
         this.jobId = jobId;
         this.numRounds = numRounds;
@@ -54,7 +54,7 @@ public class Job {
         this.globalModel = Model.fromArray(INITIAL_MODEL);
     }
 
-    // ----- Méthodes du diagramme -----
+    // ----- Methods from the diagram -----
 
     public Status getStatus() {
         return status;
@@ -64,7 +64,7 @@ public class Job {
         return globalModel;
     }
 
-    // ----- Lecture (pour Coordinator.getJob et la réponse de GetTrainingStatus) -----
+    // ----- Read access (for Coordinator.getJob and the GetTrainingStatus answer) -----
 
     public int getJobId() {
         return jobId;
@@ -74,7 +74,7 @@ public class Job {
         return numRounds;
     }
 
-    /** Round en cours (0 tant que le job n'est pas démarré). */
+    /** Current round (0 as long as the job has not been started). */
     public int getCurrentRound() {
         return currentRound;
     }
@@ -83,27 +83,27 @@ public class Job {
         return learningRate;
     }
 
-    /** Participants du job (vide tant que le job n'est pas démarré). */
+    /** Participants of the job (empty as long as the job has not been started). */
     public List<Integer> getParticipantIds() {
         return participantIds;
     }
 
-    /** Toutes les tâches envoyées pour ce job, tous rounds confondus (liste non modifiable). */
+    /** All the tasks sent for this job, all rounds included (unmodifiable list). */
     public List<TrainingTask> getTasks() {
         return List.copyOf(tasks);
     }
 
-    /** Nombre de résultats reçus pour le round courant. */
+    /** Number of results received for the current round. */
     public int getResultCount() {
         return results.size();
     }
 
-    /** Motif de l'échec si le job est FAILED (ex. délai du round dépassé) ; {@code null} sinon. */
+    /** Failure reason if the job is FAILED (e.g. round timeout exceeded); {@code null} otherwise. */
     public String getFailureReason() {
         return failureReason;
     }
 
-    // ----- Mises à jour (réservées au Coordinator, appelées sous son verrou) -----
+    // ----- Updates (reserved for the Coordinator, called under its lock) -----
 
     void setStatus(Status status) {
         this.status = Objects.requireNonNull(status, "status");
@@ -125,7 +125,7 @@ public class Job {
         results.put(nodeId, result.clone());
     }
 
-    /** Copie des résultats reçus pour le round courant. */
+    /** Copy of the results received for the current round. */
     Map<Integer, float[]> getResults() {
         return new HashMap<>(results);
     }

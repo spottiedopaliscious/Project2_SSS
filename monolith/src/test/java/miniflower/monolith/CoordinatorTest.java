@@ -31,13 +31,13 @@ class CoordinatorTest {
         }
         for (Thread thread : threads) {
             thread.join(TIMEOUT_MS);
-            assertFalse(thread.isAlive(), "le thread " + thread.getName() + " aurait dû s'arrêter");
+            assertFalse(thread.isAlive(), "thread " + thread.getName() + " should have stopped");
         }
     }
 
-    // ----- Outils -----
+    // ----- Helpers -----
 
-    /** Inscrit un participant ; s'il est demandé, le lance dans son propre thread. */
+    /** Registers a participant; if requested, starts it in its own thread. */
     private void addNode(int id, String name, List<Float> data, boolean startThread) {
         Node node = new Node(id, name, data, coordinator);
         assertTrue(coordinator.register(node));
@@ -49,7 +49,7 @@ class CoordinatorTest {
         }
     }
 
-    /** Participants du scénario de l'énoncé. */
+    /** Participants of the assignment's scenario. */
     private void addScenarioNodes(boolean startThreads) {
         addNode(1, "A", List.of(8f, 10f, 12f), startThreads);
         addNode(2, "B", List.of(18f, 20f, 22f), startThreads);
@@ -64,13 +64,13 @@ class CoordinatorTest {
         return coordinator.getJobStatus(jobId);
     }
 
-    // ----- Scénarios complets (avec threads) -----
+    // ----- Full scenarios (with threads) -----
 
     @Test
-    @DisplayName("Scénario de l'énoncé : les participants renvoient 10, 20, 30 et le modèle global vaut 20")
+    @DisplayName("Assignment scenario: the participants send back 10, 20, 30 and the global model is 20")
     void scenarioGives20() throws InterruptedException {
         addScenarioNodes(true);
-        int jobId = coordinator.createJob(1); // learningRate = 1.0 par défaut
+        int jobId = coordinator.createJob(1); // learningRate = 1.0 by default
         coordinator.startJob(jobId);
 
         assertEquals(Status.FINISHED, waitForEnd(jobId));
@@ -87,7 +87,7 @@ class CoordinatorTest {
     }
 
     @Test
-    @DisplayName("Plusieurs rounds (learningRate = 0.5) : 10 après le round 1, puis 15 après le round 2")
+    @DisplayName("Several rounds (learningRate = 0.5): 10 after round 1, then 15 after round 2")
     void twoRoundsConvergeTowards20() throws InterruptedException {
         addScenarioNodes(true);
         int jobId = coordinator.createJob(2, 0.5f);
@@ -96,21 +96,21 @@ class CoordinatorTest {
         assertEquals(Status.FINISHED, waitForEnd(jobId));
         Job job = coordinator.getJob(jobId);
 
-        // Les tâches du round 2 transportent le modèle global obtenu après le round 1.
+        // The round 2 tasks carry the global model obtained after round 1.
         List<TrainingTask> round2 = job.getTasks().stream().filter(t -> t.getRound() == 2).toList();
         assertEquals(3, round2.size());
         for (TrainingTask task : round2) {
             assertArrayEquals(new float[]{10f}, task.getValues(), DELTA);
         }
-        // Modèle global après le round 2.
+        // Global model after round 2.
         assertArrayEquals(new float[]{15f}, job.getGlobalModel().toArray(), DELTA);
         assertEquals(2, job.getCurrentRound());
     }
 
-    // ----- Règles du coordinateur (sans threads : les résultats sont envoyés à la main) -----
+    // ----- Coordinator rules (without threads: the results are sent by hand) -----
 
     @Test
-    @DisplayName("Un résultat d'un autre round est ignoré")
+    @DisplayName("A result from another round is ignored")
     void resultFromOtherRoundIsIgnored() {
         addScenarioNodes(false);
         int jobId = coordinator.createJob(1);
@@ -129,24 +129,24 @@ class CoordinatorTest {
     }
 
     @Test
-    @DisplayName("register refuse un id déjà utilisé")
+    @DisplayName("register refuses an id that is already used")
     void registerRefusesDuplicateId() {
         assertTrue(coordinator.register(new Node(1, "A", List.of(1f), coordinator)));
-        assertFalse(coordinator.register(new Node(1, "Autre", List.of(2f), coordinator)));
+        assertFalse(coordinator.register(new Node(1, "Other", List.of(2f), coordinator)));
         assertEquals(1, coordinator.getListOfNodes().size());
     }
 
     @Test
-    @DisplayName("startJob sans participant : erreur claire, le job reste PENDING")
+    @DisplayName("startJob without participant: clear error, the job stays PENDING")
     void startWithoutParticipantFails() {
         int jobId = coordinator.createJob(1);
         IllegalStateException error = assertThrows(IllegalStateException.class, () -> coordinator.startJob(jobId));
-        assertTrue(error.getMessage().contains("aucun participant"));
+        assertTrue(error.getMessage().contains("no participant"));
         assertEquals(Status.PENDING, coordinator.getJobStatus(jobId));
     }
 
     @Test
-    @DisplayName("Le job prend les participants inscrits au démarrage, pas ceux inscrits après")
+    @DisplayName("The job takes the participants registered at start, not those registered later")
     void participantsAreFixedAtStart() {
         addNode(1, "A", List.of(10f), false);
         int jobId = coordinator.createJob(1);
@@ -154,7 +154,7 @@ class CoordinatorTest {
         addNode(2, "B", List.of(20f), false);
 
         assertEquals(List.of(1), coordinator.getJob(jobId).getParticipantIds());
-        coordinator.submitResult(2, jobId, 1, new float[]{20f}); // ignoré : B n'est pas dans le job
+        coordinator.submitResult(2, jobId, 1, new float[]{20f}); // ignored: B is not in the job
         coordinator.submitResult(1, jobId, 1, new float[]{10f});
 
         assertEquals(Status.FINISHED, coordinator.getJobStatus(jobId));
@@ -162,7 +162,7 @@ class CoordinatorTest {
     }
 
     @Test
-    @DisplayName("Retirer un participant pendant un job fait passer le job en FAILED")
+    @DisplayName("Removing a participant during a job sets the job to FAILED")
     void removingParticipantFailsJob() {
         addScenarioNodes(false);
         int jobId = coordinator.createJob(1);
@@ -175,7 +175,7 @@ class CoordinatorTest {
     }
 
     @Test
-    @DisplayName("Paramètres de job invalides et job inconnu : erreurs claires")
+    @DisplayName("Invalid job parameters and unknown job: clear errors")
     void invalidJobs() {
         assertThrows(IllegalArgumentException.class, () -> coordinator.createJob(0));
         assertThrows(IllegalArgumentException.class, () -> coordinator.createJob(1, 0f));

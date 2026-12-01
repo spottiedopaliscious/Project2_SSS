@@ -1,11 +1,11 @@
 package miniflower.monolith;
 
 /**
- * Configuration d'un round d'entraînement envoyée à un participant :
- * job concerné, numéro du round, paramètres du modèle global courant et learningRate.
+ * Configuration of a training round sent to a participant:
+ * job concerned, round number, parameters of the current global model and learningRate.
  *
- * <p>Une tâche STOP utilise aussi cette classe (jobId = -1, round = 0, sans paramètres),
- * car la file d'attente d'un {@link Node} contient des {@code TrainingTask}.</p>
+ * <p>A STOP task also uses this class (jobId = -1, round = 0, no parameters),
+ * because the queue of a {@link Node} contains {@code TrainingTask} objects.</p>
  */
 public class TrainingTask extends Task {
 
@@ -27,17 +27,17 @@ public class TrainingTask extends Task {
         return round;
     }
 
-    /** Paramètres du modèle global à entraîner (copie : la tâche ne peut pas être modifiée). */
+    /** Parameters of the global model to train (copy: the task cannot be modified). */
     public float[] getValues() {
         return value.clone();
     }
 
-    /** Job auquel appartient la tâche. */
+    /** Job the task belongs to. */
     public int getJobId() {
         return jobId;
     }
 
-    /** learningRate du job, copié dans chaque tâche. */
+    /** learningRate of the job, copied into each task. */
     public float getLearningRate() {
         return learningRate;
     }

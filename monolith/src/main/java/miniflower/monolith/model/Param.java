@@ -1,13 +1,13 @@
 package miniflower.monolith.model;
 
 /**
- * Un paramètre de modèle : un type (son nom, par exemple "w0") et une valeur numérique.
+ * A model parameter: a type (its name, for example "w0") and a numeric value.
  */
 public interface Param {
 
-    /** Nom du paramètre, par exemple "w0". */
+    /** Name of the parameter, for example "w0". */
     String getType();
 
-    /** Valeur numérique du paramètre. */
+    /** Numeric value of the parameter. */
     float getValue();
 }

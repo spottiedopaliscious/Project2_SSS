@@ -1,11 +1,11 @@
 package miniflower.coordinator;
 
 /**
- * Configuration d'un round d'entraînement remise à un participant :
- * job concerné, numéro du round, paramètres du modèle global courant et learningRate.
+ * Configuration of a training round handed over to a participant:
+ * job concerned, round number, parameters of the current global model and learningRate.
  *
- * <p>C'est l'objet métier. Le message réseau correspondant est {@code FederatedProto.TrainingTask} :
- * la couche gRPC convertit l'un en l'autre.</p>
+ * <p>This is the business object. The matching network message is {@code FederatedProto.TrainingTask}:
+ * the gRPC layer converts one into the other.</p>
  */
 public class TrainingTask extends Task {
 
@@ -27,17 +27,17 @@ public class TrainingTask extends Task {
         return round;
     }
 
-    /** Paramètres du modèle global à entraîner (copie : la tâche ne peut pas être modifiée). */
+    /** Parameters of the global model to train (copy: the task cannot be modified). */
     public float[] getValues() {
         return value.clone();
     }
 
-    /** Job auquel appartient la tâche. */
+    /** Job the task belongs to. */
     public int getJobId() {
         return jobId;
     }
 
-    /** learningRate du job, copié dans chaque tâche. */
+    /** learningRate of the job, copied into each task. */
     public float getLearningRate() {
         return learningRate;
     }

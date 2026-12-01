@@ -20,20 +20,20 @@ import miniflower.coordinator.strategy.MedianStrategy;
 import miniflower.coordinator.strategy.MinStrategy;
 
 /**
- * Programme principal du Coordinator Service : lit les options, crée le {@link Coordinator},
- * démarre le serveur gRPC et le « veilleur » des délais par round.
+ * Main program of the Coordinator Service: reads the options, creates the {@link Coordinator},
+ * starts the gRPC server and the "watcher" of the round timeouts.
  *
  * <pre>
  * java -jar target/coordinator.jar [--port 50051] [--strategy mean|median|min|max] [--round-timeout 30]
  * </pre>
  *
- * <p>Ctrl+C arrête proprement le veilleur puis le serveur.</p>
+ * <p>Ctrl+C cleanly stops the watcher, then the server.</p>
  */
 public final class CoordinatorServer {
 
     public static final int DEFAULT_PORT = 50051;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss.SSS");
-    /** Temps laissé aux appels en cours pour se terminer à l'arrêt. */
+    /** Time left to the running calls to finish when stopping. */
     private static final long SHUTDOWN_GRACE_SECONDS = 5;
 
     private CoordinatorServer() {
@@ -49,7 +49,7 @@ public final class CoordinatorServer {
                 String option = args[i];
                 String value = null;
                 int equals = option.indexOf('=');
-                if (option.startsWith("--") && equals > 0) {        // forme --option=valeur
+                if (option.startsWith("--") && equals > 0) {        // --option=value form
                     value = option.substring(equals + 1);
                     option = option.substring(0, equals);
                 }
@@ -58,11 +58,11 @@ public final class CoordinatorServer {
                     return;
                 }
                 if (!option.equals("--port") && !option.equals("--strategy") && !option.equals("--round-timeout")) {
-                    throw new IllegalArgumentException("Option inconnue : " + args[i]);
+                    throw new IllegalArgumentException("Unknown option: " + args[i]);
                 }
-                if (value == null) {                                 // forme --option valeur
+                if (value == null) {                                 // --option value form
                     if (i + 1 >= args.length) {
-                        throw new IllegalArgumentException("L'option " + option + " attend une valeur.");
+                        throw new IllegalArgumentException("Option " + option + " expects a value.");
                     }
                     value = args[++i];
                 }
@@ -88,15 +88,15 @@ public final class CoordinatorServer {
                     .build()
                     .start();
         } catch (IOException e) {
-            System.err.println("Impossible de démarrer le serveur gRPC sur le port " + port
-                    + " (port déjà utilisé ?) : " + e.getMessage());
+            System.err.println("Cannot start the gRPC server on port " + port
+                    + " (port already in use?): " + e.getMessage());
             System.exit(1);
             return;
         }
 
-        // Le veilleur : toutes les secondes, il fait passer en FAILED les rounds qui dépassent le délai.
+        // The watcher: every second, it sets to FAILED the rounds that exceed the timeout.
         ScheduledExecutorService watcher = Executors.newSingleThreadScheduledExecutor(runnable -> {
-            Thread thread = new Thread(runnable, "veilleur-rounds");
+            Thread thread = new Thread(runnable, "round-watcher");
             thread.setDaemon(true);
             return thread;
         });
@@ -104,17 +104,17 @@ public final class CoordinatorServer {
             try {
                 coordinator.checkRoundTimeouts();
             } catch (RuntimeException e) {
-                // Sans ce try/catch, une erreur arrêterait le veilleur pour de bon.
-                log("Erreur du veilleur : " + e.getMessage());
+                // Without this try/catch, an error would stop the watcher for good.
+                log("Watcher error: " + e.getMessage());
             }
         }, 1, 1, TimeUnit.SECONDS);
 
-        log("Coordinator Service démarré (PID " + ProcessHandle.current().pid() + ").");
-        log("Serveur gRPC en écoute sur le port " + port + ", stratégie " + strategy.getClass().getSimpleName()
-                + ", délai maximum par round : " + timeoutSeconds + " s.");
-        log("Ctrl+C pour arrêter.");
+        log("Coordinator Service started (PID " + ProcessHandle.current().pid() + ").");
+        log("gRPC server listening on port " + port + ", strategy " + strategy.getClass().getSimpleName()
+                + ", maximum delay per round: " + timeoutSeconds + " s.");
+        log("Ctrl+C to stop.");
 
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> stop(server, watcher), "arret-coordinateur"));
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> stop(server, watcher), "coordinator-shutdown"));
         try {
             server.awaitTermination();
         } catch (InterruptedException e) {
@@ -122,9 +122,9 @@ public final class CoordinatorServer {
         }
     }
 
-    /** Arrêt propre (Ctrl+C) : le veilleur, puis le serveur, en laissant finir les appels en cours. */
+    /** Clean shutdown (Ctrl+C): the watcher, then the server, letting the running calls finish. */
     private static void stop(Server server, ScheduledExecutorService watcher) {
-        log("Arrêt demandé : arrêt du veilleur et du serveur gRPC...");
+        log("Shutdown requested: stopping the watcher and the gRPC server...");
         watcher.shutdownNow();
         server.shutdown();
         try {
@@ -135,7 +135,7 @@ public final class CoordinatorServer {
             server.shutdownNow();
             Thread.currentThread().interrupt();
         }
-        log("Coordinator Service arrêté.");
+        log("Coordinator Service stopped.");
     }
 
     private static int parsePort(String text) {
@@ -145,9 +145,9 @@ public final class CoordinatorServer {
                 return port;
             }
         } catch (NumberFormatException e) {
-            // message ci-dessous
+            // message below
         }
-        throw new IllegalArgumentException("Port invalide : " + text + " (entier entre 1 et 65535 attendu).");
+        throw new IllegalArgumentException("Invalid port: " + text + " (integer between 1 and 65535 expected).");
     }
 
     private static long parseTimeout(String text) {
@@ -157,9 +157,9 @@ public final class CoordinatorServer {
                 return seconds;
             }
         } catch (NumberFormatException e) {
-            // message ci-dessous
+            // message below
         }
-        throw new IllegalArgumentException("Délai par round invalide : " + text + " (nombre entier de secondes, au moins 1).");
+        throw new IllegalArgumentException("Invalid delay per round: " + text + " (whole number of seconds, at least 1).");
     }
 
     private static AggregationStrategy createStrategy(String name) {
@@ -169,7 +169,7 @@ public final class CoordinatorServer {
             case "min" -> new MinStrategy();
             case "max" -> new MaxStrategy();
             default -> throw new IllegalArgumentException(
-                    "Stratégie inconnue : " + name + " (valeurs possibles : mean, median, min, max).");
+                    "Unknown strategy: " + name + " (possible values: mean, median, min, max).");
         };
     }
 
@@ -178,11 +178,11 @@ public final class CoordinatorServer {
     }
 
     private static void printUsage() {
-        System.out.println("Utilisation : java -jar target/coordinator.jar [--port 50051] "
+        System.out.println("Usage: java -jar target/coordinator.jar [--port 50051] "
                 + "[--strategy mean|median|min|max] [--round-timeout 30]");
-        System.out.println("  --port           port d'écoute du serveur gRPC (50051 par défaut)");
-        System.out.println("  --strategy       stratégie d'agrégation (mean par défaut)");
-        System.out.println("  --round-timeout  délai maximum d'un round, en secondes (30 par défaut)");
-        System.out.println("  (la forme --option=valeur est aussi acceptée)");
+        System.out.println("  --port           listening port of the gRPC server (50051 by default)");
+        System.out.println("  --strategy       aggregation strategy (mean by default)");
+        System.out.println("  --round-timeout  maximum delay of a round, in seconds (30 by default)");
+        System.out.println("  (the --option=value form is also accepted)");
     }
 }

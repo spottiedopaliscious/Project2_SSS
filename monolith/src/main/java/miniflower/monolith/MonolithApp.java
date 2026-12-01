@@ -18,20 +18,20 @@ import miniflower.monolith.strategy.MedianStrategy;
 import miniflower.monolith.strategy.MinStrategy;
 
 /**
- * Point d'entrée de la version monolithique.
+ * Entry point of the monolithic version.
  *
  * <ul>
- *   <li>{@code --demo} : joue le scénario de l'énoncé (A, B, C renvoient 10, 20, 30 ; moyenne = 20) ;</li>
- *   <li>sans option : ouvre un menu console ;</li>
- *   <li>{@code --strategy=mean|median|min|max} : stratégie d'agrégation (mean par défaut).</li>
+ *   <li>{@code --demo}: plays the assignment's scenario (A, B, C send back 10, 20, 30; mean = 20);</li>
+ *   <li>without an option: opens a console menu;</li>
+ *   <li>{@code --strategy=mean|median|min|max}: aggregation strategy (mean by default).</li>
  * </ul>
  *
- * <p>Chaque participant est lancé dans son propre thread ({@code new Thread(node)})
- * juste après son inscription.</p>
+ * <p>Each participant is started in its own thread ({@code new Thread(node)})
+ * right after its registration.</p>
  */
 public final class MonolithApp {
 
-    /** Temps maximal d'attente de la fin d'un job, en millisecondes. */
+    /** Maximum time to wait for the end of a job, in milliseconds. */
     private static final long JOB_TIMEOUT_MS = 10_000;
     private static final long POLL_INTERVAL_MS = 50;
     private static final long THREAD_JOIN_MS = 2_000;
@@ -57,7 +57,7 @@ public final class MonolithApp {
                 printUsage();
                 return;
             } else {
-                System.err.println("Option inconnue : " + arg);
+                System.err.println("Unknown option: " + arg);
                 printUsage();
                 System.exit(2);
             }
@@ -82,7 +82,7 @@ public final class MonolithApp {
                 app.runMenu();
             }
         } catch (IOException e) {
-            System.err.println("Erreur de lecture de l'entrée : " + e.getMessage());
+            System.err.println("Error while reading the input: " + e.getMessage());
             success = false;
         } finally {
             app.stopAllNodes();
@@ -92,52 +92,52 @@ public final class MonolithApp {
         }
     }
 
-    // ===================== Mode démonstration =====================
+    // ===================== Demo mode =====================
 
     private boolean runDemo() {
         System.out.println("==================================================================");
-        System.out.println(" Démonstration : apprentissage fédéré, version monolithique");
-        System.out.println(" Stratégie d'agrégation : " + strategyName);
+        System.out.println(" Demo: federated learning, monolithic version");
+        System.out.println(" Aggregation strategy: " + strategyName);
         System.out.println("==================================================================");
 
-        title("Étape 1 : inscription des participants");
+        title("Step 1: registering the participants");
         registerAndStart(new Node(1, "A", List.of(8f, 10f, 12f), coordinator));
         registerAndStart(new Node(2, "B", List.of(18f, 20f, 22f), coordinator));
         registerAndStart(new Node(3, "C", List.of(28f, 30f, 32f), coordinator));
 
-        title("Étape 2 : création du job (1 round, learningRate = 1.0)");
+        title("Step 2: creating the job (1 round, learningRate = 1.0)");
         int jobId = coordinator.createJob(1, 1.0f);
 
-        title("Étape 3 : démarrage du job (tâches envoyées, entraînement local, résultats, agrégation)");
+        title("Step 3: starting the job (tasks sent, local training, results, aggregation)");
         coordinator.startJob(jobId);
         Status status = waitForEnd(jobId);
 
-        title("Étape 4 : résultat final");
+        title("Step 4: final result");
         Job job = coordinator.getJob(jobId);
-        System.out.println("Statut du job " + jobId + "   : " + status);
-        System.out.println("Rounds effectués : " + job.getCurrentRound() + "/" + job.getNumRounds());
-        System.out.println("Modèle global    : " + job.getGlobalModel());
-        System.out.println("Calcul attendu avec MeanStrategy : w_global = (10 + 20 + 30) / 3 = 20");
+        System.out.println("Status of job " + jobId + "  : " + status);
+        System.out.println("Rounds completed : " + job.getCurrentRound() + "/" + job.getNumRounds());
+        System.out.println("Global model     : " + job.getGlobalModel());
+        System.out.println("Expected computation with MeanStrategy: w_global = (10 + 20 + 30) / 3 = 20");
 
-        title("Étape 5 : arrêt des participants");
+        title("Step 5: stopping the participants");
         return status == Status.FINISHED;
     }
 
-    // ===================== Mode menu =====================
+    // ===================== Menu mode =====================
 
     private void runMenu() throws IOException {
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
-        System.out.println("Mini Flower : version monolithique (stratégie : " + strategyName + ")");
+        System.out.println("Mini Flower: monolithic version (strategy: " + strategyName + ")");
         while (true) {
             System.out.println();
-            System.out.println("1. Inscrire un participant");
-            System.out.println("2. Lister les participants");
-            System.out.println("3. Créer un job");
-            System.out.println("4. Démarrer un job");
-            System.out.println("5. Voir le statut d'un job");
-            System.out.println("0. Quitter");
+            System.out.println("1. Register a participant");
+            System.out.println("2. List the participants");
+            System.out.println("3. Create a job");
+            System.out.println("4. Start a job");
+            System.out.println("5. Show the status of a job");
+            System.out.println("0. Quit");
             try {
-                String choice = read(in, "Votre choix : ");
+                String choice = read(in, "Your choice: ");
                 switch (choice) {
                     case "1" -> menuRegister(in);
                     case "2" -> menuListNodes();
@@ -147,76 +147,76 @@ public final class MonolithApp {
                     case "0" -> {
                         return;
                     }
-                    default -> System.out.println("Choix invalide.");
+                    default -> System.out.println("Invalid choice.");
                 }
             } catch (EOFException e) {
                 System.out.println();
                 return;
             } catch (IllegalArgumentException | IllegalStateException e) {
-                System.out.println("Erreur : " + e.getMessage());
+                System.out.println("Error: " + e.getMessage());
             }
         }
     }
 
     private void menuRegister(BufferedReader in) throws IOException {
-        int id = parseInt(read(in, "Id du participant (entier) : "));
-        String name = read(in, "Nom : ");
-        List<Float> data = parseData(read(in, "Données locales (nombres séparés par des espaces, ex. : 8 10 12) : "));
+        int id = parseInt(read(in, "Participant id (integer): "));
+        String name = read(in, "Name: ");
+        List<Float> data = parseData(read(in, "Local data (numbers separated by spaces, e.g. 8 10 12): "));
         if (registerAndStart(new Node(id, name, data, coordinator))) {
-            System.out.println("Participant " + id + " inscrit (données saisies : " + data + ").");
+            System.out.println("Participant " + id + " registered (data entered: " + data + ").");
         } else {
-            System.out.println("Échec : l'id " + id + " est déjà utilisé.");
+            System.out.println("Failed: id " + id + " is already used.");
         }
     }
 
     private void menuListNodes() {
         List<Node> nodes = coordinator.getListOfNodes();
         if (nodes.isEmpty()) {
-            System.out.println("Aucun participant inscrit.");
+            System.out.println("No participant registered.");
             return;
         }
-        System.out.println(nodes.size() + " participant(s) :");
+        System.out.println(nodes.size() + " participant(s):");
         for (Node node : nodes) {
-            System.out.println("  - id " + node.getId() + " : " + node.getName());
+            System.out.println("  - id " + node.getId() + ": " + node.getName());
         }
     }
 
     private void menuCreateJob(BufferedReader in) throws IOException {
-        String roundsText = read(in, "Nombre de rounds [1] : ");
+        String roundsText = read(in, "Number of rounds [1]: ");
         int rounds = roundsText.isEmpty() ? 1 : parseInt(roundsText);
-        String rateText = read(in, "learningRate [1.0] : ");
+        String rateText = read(in, "learningRate [1.0]: ");
         float learningRate = rateText.isEmpty() ? 1.0f : parseFloat(rateText);
         int jobId = coordinator.createJob(rounds, learningRate);
-        System.out.println("Job créé avec l'id " + jobId + ".");
+        System.out.println("Job created with id " + jobId + ".");
     }
 
     private void menuStartJob(BufferedReader in) throws IOException {
-        int jobId = parseInt(read(in, "Id du job : "));
+        int jobId = parseInt(read(in, "Job id: "));
         coordinator.startJob(jobId);
         Status status = waitForEnd(jobId);
         if (status == Status.IN_PROGRESS) {
-            System.out.println("Le job " + jobId + " est toujours en cours : consultez son statut (choix 5).");
+            System.out.println("Job " + jobId + " is still in progress: check its status (choice 5).");
         } else {
-            System.out.println("Le job " + jobId + " est " + status + ".");
+            System.out.println("Job " + jobId + " is " + status + ".");
         }
     }
 
     private void menuJobStatus(BufferedReader in) throws IOException {
-        int jobId = parseInt(read(in, "Id du job : "));
+        int jobId = parseInt(read(in, "Job id: "));
         Status status = coordinator.getJobStatus(jobId);
         Job job = coordinator.getJob(jobId);
-        System.out.println("Job " + jobId + " :");
-        System.out.println("  statut        : " + status);
-        System.out.println("  round courant : " + job.getCurrentRound() + "/" + job.getNumRounds());
+        System.out.println("Job " + jobId + ":");
+        System.out.println("  status        : " + status);
+        System.out.println("  current round : " + job.getCurrentRound() + "/" + job.getNumRounds());
         System.out.println("  learningRate  : " + job.getLearningRate());
         System.out.println("  participants  : " + job.getParticipantIds());
-        System.out.println("  tâches envoyées : " + job.getTasks().size());
-        System.out.println("  modèle global : " + job.getGlobalModel());
+        System.out.println("  tasks sent    : " + job.getTasks().size());
+        System.out.println("  global model  : " + job.getGlobalModel());
     }
 
-    // ===================== Outils =====================
+    // ===================== Helpers =====================
 
-    /** Inscrit le participant puis, si l'inscription réussit, le lance dans son propre thread. */
+    /** Registers the participant then, if the registration succeeds, starts it in its own thread. */
     private boolean registerAndStart(Node node) {
         if (!coordinator.register(node)) {
             return false;
@@ -228,7 +228,7 @@ public final class MonolithApp {
         return true;
     }
 
-    /** Retire tous les participants (tâche STOP) et attend la fin de leurs threads. */
+    /** Removes all the participants (STOP task) and waits for their threads to end. */
     private void stopAllNodes() {
         for (Node node : coordinator.getListOfNodes()) {
             coordinator.removeNode(node.getId());
@@ -244,7 +244,7 @@ public final class MonolithApp {
         nodeThreads.clear();
     }
 
-    /** Attend que le job ne soit plus IN_PROGRESS (ou que le délai soit dépassé) et renvoie son statut. */
+    /** Waits until the job is no longer IN_PROGRESS (or the timeout is exceeded) and returns its status. */
     private Status waitForEnd(int jobId) {
         long deadline = System.currentTimeMillis() + JOB_TIMEOUT_MS;
         Status status = coordinator.getJobStatus(jobId);
@@ -267,11 +267,11 @@ public final class MonolithApp {
             case "min" -> new MinStrategy();
             case "max" -> new MaxStrategy();
             default -> throw new IllegalArgumentException(
-                    "Stratégie inconnue : " + name + " (valeurs possibles : mean, median, min, max).");
+                    "Unknown strategy: " + name + " (possible values: mean, median, min, max).");
         };
     }
 
-    /** Lit une ligne ; lève EOFException si l'entrée est fermée (Ctrl+D). */
+    /** Reads a line; throws EOFException if the input is closed (Ctrl+D). */
     private static String read(BufferedReader in, String label) throws IOException {
         System.out.print(label);
         System.out.flush();
@@ -286,20 +286,20 @@ public final class MonolithApp {
         try {
             return Integer.parseInt(text.strip());
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Nombre entier attendu (reçu : \"" + text + "\").");
+            throw new IllegalArgumentException("Integer expected (received: \"" + text + "\").");
         }
     }
 
-    /** Accepte le point ou la virgule comme séparateur décimal (ex. : 0.5 ou 0,5). */
+    /** Accepts a dot or a comma as the decimal separator (e.g. 0.5 or 0,5). */
     private static float parseFloat(String text) {
         try {
             return Float.parseFloat(text.strip().replace(',', '.'));
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Nombre attendu (reçu : \"" + text + "\").");
+            throw new IllegalArgumentException("Number expected (received: \"" + text + "\").");
         }
     }
 
-    /** Valeurs séparées par des espaces ou des points-virgules. */
+    /** Values separated by spaces or semicolons. */
     private static List<Float> parseData(String text) {
         List<Float> data = new ArrayList<>();
         for (String part : text.strip().split("[\\s;]+")) {
@@ -308,7 +308,7 @@ public final class MonolithApp {
             }
         }
         if (data.isEmpty()) {
-            throw new IllegalArgumentException("Il faut au moins une donnée locale.");
+            throw new IllegalArgumentException("At least one local data value is needed.");
         }
         return data;
     }
@@ -319,9 +319,9 @@ public final class MonolithApp {
     }
 
     private static void printUsage() {
-        System.out.println("Utilisation : java -jar target/monolith.jar [--demo] [--strategy=mean|median|min|max]");
-        System.out.println("  --demo          joue le scénario de l'énoncé puis s'arrête");
-        System.out.println("  (sans --demo)   ouvre le menu console");
-        System.out.println("  --strategy=...  stratégie d'agrégation (mean par défaut)");
+        System.out.println("Usage: java -jar target/monolith.jar [--demo] [--strategy=mean|median|min|max]");
+        System.out.println("  --demo          plays the assignment's scenario then stops");
+        System.out.println("  (without --demo) opens the console menu");
+        System.out.println("  --strategy=...  aggregation strategy (mean by default)");
     }
 }

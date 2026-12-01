@@ -1,106 +1,106 @@
 # monolith (Java)
 
-Version monolithique (phase 1) du mini framework d'apprentissage fédéré.
-Le coordinateur, les participants et les stratégies d'agrégation tournent
-dans une seule application Java ; chaque participant s'exécute dans son propre thread.
+Monolithic version (phase 1) of the mini federated learning framework.
+The coordinator, the participants and the aggregation strategies run
+in a single Java application; each participant runs in its own thread.
 
-## Prérequis
+## Prerequisites
 
-- Java 17 ou plus récent (`java -version`)
-- Maven 3.9 ou plus récent (`mvn -v`)
+- Java 17 or newer (`java -version`)
+- Maven 3.9 or newer (`mvn -v`)
 
-Toutes les commandes ci-dessous se lancent depuis le dossier `monolith/`.
+All the commands below are run from the `monolith/` folder.
 
-## Compiler
+## Build
 
 ```bash
 mvn package
 ```
 
-Cette commande compile le code, lance les tests et produit `target/monolith.jar`.
-Pour compiler sans lancer les tests : `mvn package -DskipTests`.
+This command compiles the code, runs the tests and produces `target/monolith.jar`.
+To build without running the tests: `mvn package -DskipTests`.
 
-## Lancer la démonstration
+## Run the demo
 
 ```bash
 java -jar target/monolith.jar --demo
 ```
 
-Scénario joué : trois participants A, B et C, avec les données locales
-`[8, 10, 12]`, `[18, 20, 22]` et `[28, 30, 32]`. Avec 1 round et `learningRate = 1`,
-ils renvoient 10, 20 et 30 ; le coordinateur calcule la moyenne `(10 + 20 + 30) / 3 = 20`.
-Les logs montrent chaque étape : inscription, création du job, tâches envoyées,
-entraînement local, résultats reçus, agrégation et résultat final.
+Scenario played: three participants A, B and C, with the local data
+`[8, 10, 12]`, `[18, 20, 22]` and `[28, 30, 32]`. With 1 round and `learningRate = 1`,
+they send back 10, 20 and 30; the coordinator computes the mean `(10 + 20 + 30) / 3 = 20`.
+The logs show each step: registration, job creation, tasks sent,
+local training, results received, aggregation and final result.
 
-Choisir une autre stratégie d'agrégation (moyenne par défaut) :
+Choose another aggregation strategy (mean by default):
 
 ```bash
-java -jar target/monolith.jar --demo --strategy=median   # ou min, max, mean
+java -jar target/monolith.jar --demo --strategy=median   # or min, max, mean
 ```
 
-## Lancer le menu console
+## Run the console menu
 
 ```bash
 java -jar target/monolith.jar
 ```
 
-Le menu permet de :
+The menu lets you:
 
-1. inscrire un participant (id, nom, données locales séparées par des espaces, ex. `8 10 12`) ;
-2. lister les participants (id et nom ; les données locales restent dans chaque participant) ;
-3. créer un job (nombre de rounds, learningRate ; Entrée = valeurs par défaut 1 et 1.0) ;
-4. démarrer un job ;
-5. voir le statut d'un job (statut, round courant, participants, modèle global).
+1. register a participant (id, name, local data separated by spaces, e.g. `8 10 12`);
+2. list the participants (id and name; the local data stays in each participant);
+3. create a job (number of rounds, learningRate; Enter = default values 1 and 1.0);
+4. start a job;
+5. show the status of a job (status, current round, participants, global model).
 
-`0` (ou Ctrl+D) quitte le programme et arrête proprement les threads des participants.
-L'option `--strategy=...` fonctionne aussi avec le menu.
+`0` (or Ctrl+D) quits the program and cleanly stops the participants' threads.
+The `--strategy=...` option also works with the menu.
 
-## Lancer les tests
+## Run the tests
 
 ```bash
-mvn test                          # tous les tests
-mvn test -Dtest=CoordinatorTest   # une seule classe de test
+mvn test                          # all the tests
+mvn test -Dtest=CoordinatorTest   # a single test class
 ```
 
-Tests fournis :
+Tests provided:
 
-- `AggregationStrategyTest` : chaque stratégie (moyenne, médiane, min, max) et les cas d'erreur ;
-- `ModelTest` : conversion `Model` ↔ `float[]` (paramètres `w0`, `w1`, ...) ;
-- `NodeTest` : entraînement local simulé ;
-- `CoordinatorTest` : scénario 10 / 20 / 30 → 20, plusieurs rounds (`learningRate = 0.5` :
-  10 après le round 1, puis 15 après le round 2), règles d'inscription, de démarrage et de résultats.
+- `AggregationStrategyTest`: each strategy (mean, median, min, max) and the error cases;
+- `ModelTest`: `Model` ↔ `float[]` conversion (parameters `w0`, `w1`, ...);
+- `NodeTest`: simulated local training;
+- `CoordinatorTest`: scenario 10 / 20 / 30 → 20, several rounds (`learningRate = 0.5`:
+  10 after round 1, then 15 after round 2), registration, start and result rules.
 
-## Organisation du code
+## Code organization
 
 ```
 src/main/java/miniflower/monolith/
-├── MonolithApp.java        point d'entrée : --demo et menu console
-├── Coordinator.java        participants, jobs, distribution des tâches, résultats, agrégation
-├── Node.java               participant : file de tâches, entraînement local, envoi du résultat
-├── Job.java                un entraînement fédéré (rounds, statut, tâches, résultats, modèle global)
-├── Task.java               tâche générique (id, participant, type, statut)
-├── TrainingTask.java       tâche d'entraînement (job, round, paramètres du modèle, learningRate)
+├── MonolithApp.java        entry point: --demo and console menu
+├── Coordinator.java        participants, jobs, task distribution, results, aggregation
+├── Node.java               participant: task queue, local training, sending the result
+├── Job.java                a federated training (rounds, status, tasks, results, global model)
+├── Task.java               generic task (id, participant, type, status)
+├── TrainingTask.java       training task (job, round, model parameters, learningRate)
 ├── TaskType.java           TRAIN, STOP
 ├── Status.java             PENDING, IN_PROGRESS, FINISHED, STOPPED, FAILED
 ├── model/                  Model, Param, ModelParam
 └── strategy/               AggregationStrategy, MeanStrategy, MedianStrategy, MinStrategy, MaxStrategy
 ```
 
-## Fonctionnement
+## How it works
 
-1. Chaque participant (`Node`) est inscrit auprès du `Coordinator`, puis lancé dans son propre thread.
-2. `createJob` crée un job `PENDING` avec le modèle initial `[w0 = 0.0]`.
-3. `startJob` fixe la liste des participants du job, passe le job en `IN_PROGRESS`
-   et envoie une `TrainingTask` (round 1) à chaque participant avec `dispatchTaskToNode`.
-4. Chaque participant prend sa tâche dans sa file, calcule
-   `w_local = w + learningRate × (moyenne(données locales) − w)` et renvoie le résultat (`submitResult`).
-5. Quand tous les résultats du round sont arrivés, le coordinateur agrège (`aggregate`),
-   puis envoie le round suivant, ou termine le job (`FINISHED`) après le dernier round.
-6. À la sortie, une tâche `STOP` arrête chaque thread participant.
+1. Each participant (`Node`) is registered with the `Coordinator`, then started in its own thread.
+2. `createJob` creates a `PENDING` job with the initial model `[w0 = 0.0]`.
+3. `startJob` fixes the list of participants of the job, sets the job to `IN_PROGRESS`
+   and sends a `TrainingTask` (round 1) to each participant with `dispatchTaskToNode`.
+4. Each participant takes its task from its queue, computes
+   `w_local = w + learningRate × (mean(local data) − w)` and sends back the result (`submitResult`).
+5. When all the results of the round have arrived, the coordinator aggregates (`aggregate`),
+   then sends the next round, or finishes the job (`FINISHED`) after the last round.
+6. On exit, a `STOP` task stops each participant thread.
 
-Principe de l'apprentissage fédéré : le coordinateur ne lit, n'affiche et n'utilise jamais les
-données locales d'un participant. Il ne reçoit que les paramètres calculés par chacun ;
-seul le participant affiche ses propres données, dans ses logs `[Participant …]`.
+Principle of federated learning: the coordinator never reads, displays or uses a
+participant's local data. It only receives the parameters computed by each one;
+only the participant displays its own data, in its `[Participant …]` logs.
 
-Toutes les modifications d'état du coordinateur se font sous un `ReentrantLock`.
-Si un participant est retiré pendant un job en cours, ce job passe en `FAILED`.
+All the coordinator's state changes are made under a `ReentrantLock`.
+If a participant is removed during a running job, that job becomes `FAILED`.

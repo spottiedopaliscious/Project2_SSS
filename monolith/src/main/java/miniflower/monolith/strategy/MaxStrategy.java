@@ -5,7 +5,7 @@ import java.util.List;
 import miniflower.monolith.model.Model;
 
 /**
- * Agrégation par le maximum : pour chaque paramètre, on garde la plus grande valeur reçue.
+ * Aggregation by the maximum: for each parameter, the largest value received is kept.
  */
 public class MaxStrategy implements AggregationStrategy {
 

@@ -29,8 +29,8 @@ import miniflower.grpc.CoordinatorServiceGrpc;
 import miniflower.grpc.FederatedProto;
 
 /**
- * Test gRPC « en mémoire » : un vrai serveur gRPC et un vrai stub client, reliés sans port réseau.
- * Les messages passent par toute la chaîne gRPC (sérialisation protobuf comprise).
+ * "In-memory" gRPC test: a real gRPC server and a real client stub, connected without a network port.
+ * The messages go through the whole gRPC chain (protobuf serialization included).
  */
 class CoordinatorGrpcServiceTest {
 
@@ -63,7 +63,7 @@ class CoordinatorGrpcServiceTest {
         server.awaitTermination(5, TimeUnit.SECONDS);
     }
 
-    // ----- Outils : un appel RPC par méthode -----
+    // ----- Helpers: one RPC call per method -----
 
     private FederatedProto.RegisterParticipantResponse register(int id, String name) {
         return stub.registerParticipant(FederatedProto.RegisterParticipantRequest.newBuilder()
@@ -97,7 +97,7 @@ class CoordinatorGrpcServiceTest {
         return stub.getTrainingStatus(FederatedProto.GetTrainingStatusRequest.newBuilder().setJobId(jobId).build());
     }
 
-    /** Vérifie qu'un appel échoue avec le code gRPC attendu, et renvoie la description de l'erreur. */
+    /** Checks that a call fails with the expected gRPC code, and returns the error's description. */
     private static String assertGrpcError(Status.Code expected, Executable call) {
         StatusRuntimeException e = assertThrows(StatusRuntimeException.class, call);
         assertEquals(expected, e.getStatus().getCode(), e.getStatus().toString());
@@ -107,12 +107,12 @@ class CoordinatorGrpcServiceTest {
     // ----- Tests -----
 
     @Test
-    @DisplayName("Démo complète avec les 7 RPC : A renvoie 10, B renvoie 30, modèle global 20")
+    @DisplayName("Full demo with the 7 RPCs: A sends back 10, B sends back 30, global model 20")
     void fullScenarioWithTheSevenRpcs() {
-        // GetTrainingTask avant l'inscription : NOT_REGISTERED
+        // GetTrainingTask before the registration: NOT_REGISTERED
         assertEquals(FederatedProto.TaskState.TASK_STATE_NOT_REGISTERED, getTask(1).getState());
 
-        // RegisterParticipant et ListParticipants
+        // RegisterParticipant and ListParticipants
         FederatedProto.RegisterParticipantResponse registered = register(1, "A");
         assertEquals(1, registered.getParticipant().getParticipantId());
         assertEquals("A", registered.getParticipant().getName());
@@ -123,7 +123,7 @@ class CoordinatorGrpcServiceTest {
         assertEquals("B", participants.get(1).getName());
         assertEquals(FederatedProto.TaskState.TASK_STATE_NO_TASK, getTask(1).getState());
 
-        // CreateJob, puis GetTrainingStatus d'un job PENDING
+        // CreateJob, then GetTrainingStatus of a PENDING job
         int jobId = createJob(1, 1.0f);
         assertEquals(1, jobId);
         FederatedProto.GetTrainingStatusResponse pending = status(jobId);
@@ -136,7 +136,7 @@ class CoordinatorGrpcServiceTest {
         assertEquals(FederatedProto.Status.STATUS_IN_PROGRESS, started.getStatus());
         assertEquals(List.of(1, 2), started.getParticipantIdsList());
 
-        // GetTrainingTask : la tâche part du coordinateur dans la réponse
+        // GetTrainingTask: the task leaves the coordinator in the response
         FederatedProto.GetTrainingTaskResponse taskA = getTask(1);
         assertEquals(FederatedProto.TaskState.TASK_STATE_TASK, taskA.getState());
         assertTrue(taskA.hasTask());
@@ -151,13 +151,13 @@ class CoordinatorGrpcServiceTest {
         // SubmitTrainingResult
         FederatedProto.SubmitTrainingResultResponse resultA = submit(1, jobId, 1, 10f);
         assertTrue(resultA.getAccepted());
-        assertEquals("résultat 1/2 reçu pour le round 1", resultA.getMessage());
+        assertEquals("result 1/2 received for round 1", resultA.getMessage());
         FederatedProto.GetTrainingStatusResponse halfway = status(jobId);
         assertEquals(FederatedProto.Status.STATUS_IN_PROGRESS, halfway.getStatus());
         assertEquals(1, halfway.getResultsReceived());
         assertTrue(submit(2, jobId, 1, 30f).getAccepted());
 
-        // GetTrainingStatus : résultat final
+        // GetTrainingStatus: final result
         FederatedProto.GetTrainingStatusResponse finished = status(jobId);
         assertEquals(FederatedProto.Status.STATUS_FINISHED, finished.getStatus());
         assertEquals(1, finished.getCurrentRound());
@@ -170,43 +170,43 @@ class CoordinatorGrpcServiceTest {
     }
 
     @Test
-    @DisplayName("Un résultat ignoré n'est pas une erreur gRPC : accepted = false avec la raison")
+    @DisplayName("An ignored result is not a gRPC error: accepted = false with the reason")
     void ignoredResultIsNotAnError() {
         register(1, "A");
         int jobId = createJob(1, 1.0f);
         start(jobId);
         FederatedProto.SubmitTrainingResultResponse response = submit(1, jobId, 2, 10f);
         assertFalse(response.getAccepted());
-        assertEquals("ignoré : le round courant est 1", response.getMessage());
+        assertEquals("ignored: the current round is 1", response.getMessage());
     }
 
     @Test
-    @DisplayName("Codes d'erreur gRPC : ALREADY_EXISTS, NOT_FOUND, FAILED_PRECONDITION, INVALID_ARGUMENT")
+    @DisplayName("gRPC error codes: ALREADY_EXISTS, NOT_FOUND, FAILED_PRECONDITION, INVALID_ARGUMENT")
     void errorCodes() {
         int jobId = createJob(1, 1.0f);
         String noParticipant = assertGrpcError(Status.Code.FAILED_PRECONDITION, () -> start(jobId));
-        assertTrue(noParticipant.contains("aucun participant"), noParticipant);
+        assertTrue(noParticipant.contains("no participant"), noParticipant);
 
         register(1, "A");
-        assertEquals("L'id 1 est déjà utilisé.", assertGrpcError(Status.Code.ALREADY_EXISTS, () -> register(1, "A bis")));
+        assertEquals("Id 1 is already used.", assertGrpcError(Status.Code.ALREADY_EXISTS, () -> register(1, "A bis")));
         assertGrpcError(Status.Code.INVALID_ARGUMENT, () -> register(2, " "));
 
-        assertEquals("Aucun job avec l'id 42.", assertGrpcError(Status.Code.NOT_FOUND, () -> start(42)));
+        assertEquals("No job with id 42.", assertGrpcError(Status.Code.NOT_FOUND, () -> start(42)));
         assertGrpcError(Status.Code.NOT_FOUND, () -> status(42));
 
         assertGrpcError(Status.Code.INVALID_ARGUMENT, () -> createJob(0, 1.0f));
-        // learning_rate non rempli : valeur par défaut 0 de proto3, refusée
+        // learning_rate not set: proto3 default value 0, refused
         assertGrpcError(Status.Code.INVALID_ARGUMENT, () -> stub.createJob(
                 FederatedProto.CreateJobRequest.newBuilder().setNumRounds(1).build()));
 
         start(jobId);
         assertGrpcError(Status.Code.FAILED_PRECONDITION, () -> start(jobId));
-        // modèle local sans aucun paramètre
+        // local model without any parameter
         assertGrpcError(Status.Code.INVALID_ARGUMENT, () -> submit(1, jobId, 1));
     }
 
     @Test
-    @DisplayName("Délai par round dépassé : GetTrainingStatus renvoie FAILED et le motif")
+    @DisplayName("Round timeout exceeded: GetTrainingStatus returns FAILED and the reason")
     void roundTimeoutVisibleInStatus() {
         register(1, "A");
         register(2, "B");
@@ -216,11 +216,11 @@ class CoordinatorGrpcServiceTest {
         submit(1, jobId, 1, 10f);
 
         clock.advance(Duration.ofSeconds(31));
-        coordinator.checkRoundTimeouts(); // ce que fait le veilleur du serveur toutes les secondes
+        coordinator.checkRoundTimeouts(); // what the server's watcher does every second
 
         FederatedProto.GetTrainingStatusResponse failed = status(jobId);
         assertEquals(FederatedProto.Status.STATUS_FAILED, failed.getStatus());
-        assertEquals("round 1 : délai de 30 s dépassé, pas de réponse de : [2]", failed.getFailureReason());
+        assertEquals("round 1: timeout of 30 s exceeded, no answer from: [2]", failed.getFailureReason());
         assertEquals(FederatedProto.TaskState.TASK_STATE_NO_TASK, getTask(2).getState());
     }
 }

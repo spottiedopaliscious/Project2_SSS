@@ -15,19 +15,19 @@ import miniflower.grpc.CoordinatorServiceGrpc;
 import miniflower.grpc.FederatedProto;
 
 /**
- * Couche gRPC du coordinateur : la boîte « gRPC API (CoordinatorService) » de l'architecture.
+ * gRPC layer of the coordinator: the "gRPC API (CoordinatorService)" box of the architecture.
  *
- * <p>Pour chaque RPC : convertir la requête en objets Java, appeler la méthode du {@link Coordinator},
- * convertir le résultat en message de réponse. Aucune logique métier ici.</p>
+ * <p>For each RPC: convert the request into Java objects, call the {@link Coordinator} method,
+ * convert the result into a response message. No business logic here.</p>
  *
- * <p>Les erreurs du coordinateur deviennent des codes de statut gRPC :</p>
+ * <p>The coordinator's errors become gRPC status codes:</p>
  * <ul>
- *   <li>id déjà inscrit ({@code register} renvoie {@code false}) → {@code ALREADY_EXISTS} ;</li>
- *   <li>{@link JobNotFoundException} → {@code NOT_FOUND} ;</li>
- *   <li>{@link IllegalStateException} (démarrage impossible) → {@code FAILED_PRECONDITION} ;</li>
- *   <li>{@link IllegalArgumentException} (paramètre invalide) → {@code INVALID_ARGUMENT}.</li>
+ *   <li>id already registered ({@code register} returns {@code false}) → {@code ALREADY_EXISTS};</li>
+ *   <li>{@link JobNotFoundException} → {@code NOT_FOUND};</li>
+ *   <li>{@link IllegalStateException} (cannot start) → {@code FAILED_PRECONDITION};</li>
+ *   <li>{@link IllegalArgumentException} (invalid parameter) → {@code INVALID_ARGUMENT}.</li>
  * </ul>
- * <p>Un résultat ignoré n'est pas une erreur : la réponse contient {@code accepted = false} et la raison.</p>
+ * <p>An ignored result is not an error: the response contains {@code accepted = false} and the reason.</p>
  */
 public class CoordinatorGrpcService extends CoordinatorServiceGrpc.CoordinatorServiceImplBase {
 
@@ -44,7 +44,7 @@ public class CoordinatorGrpcService extends CoordinatorServiceGrpc.CoordinatorSe
             Node node = new Node(request.getParticipantId(), request.getName());
             if (!coordinator.register(node)) {
                 throw io.grpc.Status.ALREADY_EXISTS
-                        .withDescription("L'id " + node.getId() + " est déjà utilisé.")
+                        .withDescription("Id " + node.getId() + " is already used.")
                         .asRuntimeException();
             }
             return FederatedProto.RegisterParticipantResponse.newBuilder()
@@ -139,8 +139,8 @@ public class CoordinatorGrpcService extends CoordinatorServiceGrpc.CoordinatorSe
     }
 
     /**
-     * Exécute l'appel au coordinateur et envoie la réponse ; en cas d'erreur, envoie le code gRPC
-     * correspondant, avec le message de l'exception comme description.
+     * Runs the call to the coordinator and sends the response; in case of an error, sends the matching
+     * gRPC code, with the exception's message as the description.
      */
     private static <T> void reply(StreamObserver<T> responseObserver, Supplier<T> call) {
         T response;

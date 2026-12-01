@@ -5,7 +5,7 @@ import java.util.List;
 import miniflower.coordinator.model.Model;
 
 /**
- * Agrégation par le minimum : pour chaque paramètre, on garde la plus petite valeur reçue.
+ * Aggregation by the minimum: for each parameter, the smallest value received is kept.
  */
 public class MinStrategy implements AggregationStrategy {
 

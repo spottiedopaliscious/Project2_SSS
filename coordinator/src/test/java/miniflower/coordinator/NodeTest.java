@@ -15,7 +15,7 @@ class NodeTest {
     }
 
     @Test
-    @DisplayName("pollTask rend les tâches dans l'ordre de dépôt, puis null quand la file est vide (sans attendre)")
+    @DisplayName("pollTask returns the tasks in the order they were put, then null when the queue is empty (without waiting)")
     void pollTaskIsFifoAndDoesNotWait() {
         Node node = new Node(1, "A");
         assertNull(node.pollTask());
@@ -29,7 +29,7 @@ class NodeTest {
     }
 
     @Test
-    @DisplayName("Le représentant garde seulement l'id et le nom ; le nom est obligatoire")
+    @DisplayName("The representative only keeps the id and the name; the name is required")
     void idAndName() {
         Node node = new Node(7, "  B ");
         assertEquals(7, node.getId());

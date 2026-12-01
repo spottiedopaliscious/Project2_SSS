@@ -3,17 +3,17 @@ package miniflower.coordinator;
 import java.util.Objects;
 
 /**
- * Tâche générique adressée à un participant : identifiant, participant visé, type et statut.
+ * Generic task addressed to a participant: identifier, target participant, type and status.
  *
- * <p>Cycle de vie : {@code PENDING} (déposée dans la file du participant) → {@code IN_PROGRESS}
- * (remise via GetTrainingTask) → {@code FINISHED} (résultat accepté) ou {@code FAILED} (job en échec).</p>
+ * <p>Life cycle: {@code PENDING} (put in the participant's queue) → {@code IN_PROGRESS}
+ * (handed over via GetTrainingTask) → {@code FINISHED} (result accepted) or {@code FAILED} (job failed).</p>
  */
 public class Task {
 
     private final int taskId;
     private final int nodeId;
     private final TaskType type;
-    /** volatile : le statut peut être lu par un autre thread que celui qui l'a modifié. */
+    /** volatile: the status can be read by a thread other than the one that changed it. */
     private volatile Status status;
 
     public Task(int taskId, int nodeId, TaskType type) {
@@ -31,17 +31,17 @@ public class Task {
         return status;
     }
 
-    /** Identifiant de la tâche (utilisé dans les messages). */
+    /** Identifier of the task (used in the messages). */
     public int getTaskId() {
         return taskId;
     }
 
-    /** Identifiant du participant destinataire (utilisé par {@code dispatchTaskToNode}). */
+    /** Identifier of the target participant (used by {@code dispatchTaskToNode}). */
     public int getNodeId() {
         return nodeId;
     }
 
-    /** Mise à jour du statut, réservée au coordinateur (même paquetage). */
+    /** Status update, reserved for the coordinator (same package). */
     void setStatus(Status status) {
         this.status = Objects.requireNonNull(status, "status");
     }

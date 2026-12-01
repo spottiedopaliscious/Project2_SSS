@@ -18,28 +18,28 @@ import miniflower.coordinator.strategy.AggregationStrategy;
 import miniflower.coordinator.strategy.MeanStrategy;
 
 /**
- * Point central de l'apprentissage fédéré, côté serveur : il gère les participants et les jobs,
- * dépose les tâches dans la file de chaque participant, collecte les résultats et déclenche l'agrégation.
+ * Central point of federated learning, on the server side: it manages the participants and the jobs,
+ * puts the tasks in each participant's queue, collects the results and triggers the aggregation.
  *
- * <p>Copie adaptée du coordinateur du monolithe. Les participants sont maintenant des processus
- * séparés : chacun vient chercher ses tâches avec {@link #getTrainingTask(int)} (RPC GetTrainingTask)
- * et renvoie ses résultats avec {@link #submitResult(int, int, int, float[])} (RPC SubmitTrainingResult).
- * Cette classe ne connaît pas gRPC : c'est la couche {@code CoordinatorGrpcService} qui l'appelle.</p>
+ * <p>Adapted copy of the monolith's coordinator. The participants are now separate
+ * processes: each one fetches its tasks with {@link #getTrainingTask(int)} (GetTrainingTask RPC)
+ * and sends back its results with {@link #submitResult(int, int, int, float[])} (SubmitTrainingResult RPC).
+ * This class does not know gRPC: the {@code CoordinatorGrpcService} layer calls it.</p>
  *
- * <p>Les rounds avancent par événements : le dernier résultat attendu déclenche {@code aggregate}.
- * Si un round dure plus longtemps que le délai maximum, {@link #checkRoundTimeouts()} fait passer
- * le job en FAILED (un participant ne répond plus).</p>
+ * <p>Rounds move forward through events: the last expected result triggers {@code aggregate}.
+ * If a round lasts longer than the maximum delay, {@link #checkRoundTimeouts()} sets
+ * the job to FAILED (a participant no longer answers).</p>
  *
- * <p>Plusieurs RPC peuvent arriver en même temps (dans plusieurs threads) : toutes les lectures
- * et modifications d'état se font sous {@code lock} (verrou réentrant : une méthode qui le détient
- * peut appeler une autre méthode qui le prend aussi).</p>
+ * <p>Several RPCs can arrive at the same time (in several threads): all state reads
+ * and changes are made under {@code lock} (a reentrant lock: a method that holds it
+ * can call another method that takes it too).</p>
  *
- * <p>Principe de l'apprentissage fédéré : le coordinateur ne reçoit jamais les données locales
- * des participants. Il ne connaît que leur id, leur nom et les paramètres qu'ils renvoient.</p>
+ * <p>Principle of federated learning: the coordinator never receives the participants'
+ * local data. It only knows their id, their name and the parameters they send back.</p>
  */
 public class Coordinator {
 
-    /** Délai maximum d'un round, par défaut (option --round-timeout du serveur). */
+    /** Default maximum delay of a round (--round-timeout option of the server). */
     public static final Duration DEFAULT_ROUND_TIMEOUT = Duration.ofSeconds(30);
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss.SSS");
@@ -48,36 +48,36 @@ public class Coordinator {
     private final List<Job> jobs = new ArrayList<>();
     private final AggregationStrategy strategy;
     private final Lock lock = new ReentrantLock();
-    /** Durée maximale d'un round avant que le job passe en FAILED. */
+    /** Maximum duration of a round before the job becomes FAILED. */
     private final Duration roundTimeout;
-    /** Horloge qui mesure la durée des rounds (les tests utilisent une horloge qu'ils avancent eux-mêmes). */
+    /** Clock that measures the duration of the rounds (the tests use a clock they move forward themselves). */
     private final Clock clock;
 
-    /** Compteurs pour attribuer les identifiants des jobs et des tâches. */
+    /** Counters used to assign the job and task identifiers. */
     private int nextJobId = 1;
     private int nextTaskId = 1;
 
-    /** Coordinateur avec la stratégie par défaut ({@link MeanStrategy}) et le délai par défaut (30 s). */
+    /** Coordinator with the default strategy ({@link MeanStrategy}) and the default delay (30 s). */
     public Coordinator() {
         this(new MeanStrategy());
     }
 
-    /** Coordinateur avec une stratégie choisie au démarrage (une seule pour tout le coordinateur). */
+    /** Coordinator with a strategy chosen at startup (a single one for the whole coordinator). */
     public Coordinator(AggregationStrategy strategy) {
         this(strategy, DEFAULT_ROUND_TIMEOUT);
     }
 
-    /** Coordinateur avec une stratégie et un délai maximum par round, mesuré avec l'horloge du système. */
+    /** Coordinator with a strategy and a maximum delay per round, measured with the system clock. */
     public Coordinator(AggregationStrategy strategy, Duration roundTimeout) {
         this(strategy, roundTimeout, Clock.systemUTC());
     }
 
-    /** Comme le constructeur précédent, avec une horloge choisie (utilisé par les tests). */
+    /** Like the previous constructor, with a chosen clock (used by the tests). */
     public Coordinator(AggregationStrategy strategy, Duration roundTimeout, Clock clock) {
         this.strategy = Objects.requireNonNull(strategy, "strategy");
         Objects.requireNonNull(roundTimeout, "roundTimeout");
         if (roundTimeout.isZero() || roundTimeout.isNegative()) {
-            throw new IllegalArgumentException("Le délai par round doit être strictement positif (reçu : " + roundTimeout + ").");
+            throw new IllegalArgumentException("The delay per round must be strictly positive (received: " + roundTimeout + ").");
         }
         this.roundTimeout = roundTimeout;
         this.clock = Objects.requireNonNull(clock, "clock");
@@ -86,33 +86,33 @@ public class Coordinator {
     // ===================== Participants =====================
 
     /**
-     * Inscrit un participant (son représentant : id et nom). L'identifiant est choisi par l'utilisateur.
+     * Registers a participant (its representative: id and name). The identifier is chosen by the user.
      *
-     * @return {@code false} si un participant avec le même identifiant existe déjà
-     * @throws IllegalArgumentException si l'identifiant est inférieur à 1 (en proto3, 0 est aussi
-     *                                  la valeur d'un champ non rempli)
+     * @return {@code false} if a participant with the same identifier already exists
+     * @throws IllegalArgumentException if the identifier is lower than 1 (in proto3, 0 is also
+     *                                  the value of a field that was not set)
      */
     public boolean register(Node node) {
         Objects.requireNonNull(node, "node");
         if (node.getId() < 1) {
-            throw new IllegalArgumentException("L'identifiant du participant doit être au moins 1 (reçu : "
+            throw new IllegalArgumentException("The participant identifier must be at least 1 (received: "
                     + node.getId() + ").");
         }
         lock.lock();
         try {
             if (findNode(node.getId()) != null) {
-                log("Inscription refusée : l'id " + node.getId() + " est déjà utilisé.");
+                log("Registration refused: id " + node.getId() + " is already used.");
                 return false;
             }
             listOfNodes.add(node);
-            log("Participant " + describe(node) + " inscrit.");
+            log("Participant " + describe(node) + " registered.");
             return true;
         } finally {
             lock.unlock();
         }
     }
 
-    /** Liste des participants inscrits (copie non modifiable). */
+    /** List of the registered participants (unmodifiable copy). */
     public List<Node> getListOfNodes() {
         lock.lock();
         try {
@@ -123,25 +123,25 @@ public class Coordinator {
     }
 
     /**
-     * Retire un participant (sa file de tâches disparaît avec lui).
-     * Chaque job en cours auquel il participe passe en FAILED, car il ne pourrait plus se terminer.
-     * Cette méthode n'est pas exposée en RPC.
+     * Removes a participant (its task queue disappears with it).
+     * Each running job it takes part in becomes FAILED, because it could never finish.
+     * This method is not exposed as an RPC.
      */
     public void removeNode(int nodeId) {
         lock.lock();
         try {
             Node node = findNode(nodeId);
             if (node == null) {
-                log("Retrait impossible : aucun participant avec l'id " + nodeId + ".");
+                log("Cannot remove: no participant with id " + nodeId + ".");
                 return;
             }
             for (Job job : jobs) {
                 if (job.getStatus() == Status.IN_PROGRESS && job.getParticipantIds().contains(nodeId)) {
-                    failJob(job, "le participant " + describe(node) + " a été retiré");
+                    failJob(job, "participant " + describe(node) + " was removed");
                 }
             }
             listOfNodes.remove(node);
-            log("Participant " + describe(node) + " retiré.");
+            log("Participant " + describe(node) + " removed.");
         } finally {
             lock.unlock();
         }
@@ -149,16 +149,16 @@ public class Coordinator {
 
     // ===================== Jobs =====================
 
-    /** Crée un job avec learningRate = 1.0. */
+    /** Creates a job with learningRate = 1.0. */
     public int createJob(int numRounds) {
         return createJob(numRounds, 1.0f);
     }
 
     /**
-     * Crée un job (statut PENDING) avec le modèle initial [0.0].
+     * Creates a job (status PENDING) with the initial model [0.0].
      *
-     * @return l'identifiant du job
-     * @throws IllegalArgumentException si numRounds &lt; 1 ou si learningRate n'est pas strictement positif
+     * @return the identifier of the job
+     * @throws IllegalArgumentException if numRounds &lt; 1 or if learningRate is not strictly positive
      */
     public int createJob(int numRounds, float learningRate) {
         lock.lock();
@@ -166,8 +166,8 @@ public class Coordinator {
             Job job = new Job(nextJobId, numRounds, learningRate);
             nextJobId++;
             jobs.add(job);
-            log("Job " + job.getJobId() + " créé : " + numRounds + " round(s), learningRate = " + learningRate
-                    + ", modèle initial = " + job.getGlobalModel() + ".");
+            log("Job " + job.getJobId() + " created: " + numRounds + " round(s), learningRate = " + learningRate
+                    + ", initial model = " + job.getGlobalModel() + ".");
             return job.getJobId();
         } finally {
             lock.unlock();
@@ -175,23 +175,23 @@ public class Coordinator {
     }
 
     /**
-     * Démarre un job : il prend tous les participants inscrits à ce moment-là,
-     * passe en IN_PROGRESS et dépose les tâches du round 1.
+     * Starts a job: it takes all the participants registered at that moment,
+     * becomes IN_PROGRESS and puts the round 1 tasks in the queues.
      *
-     * @throws JobNotFoundException  si le job n'existe pas
-     * @throws IllegalStateException si le job n'est pas PENDING ou s'il n'y a aucun participant
+     * @throws JobNotFoundException  if the job does not exist
+     * @throws IllegalStateException if the job is not PENDING or if there is no participant
      */
     public void startJob(int jobId) {
         lock.lock();
         try {
             Job job = requireJob(jobId);
             if (job.getStatus() != Status.PENDING) {
-                throw new IllegalStateException("Le job " + jobId + " ne peut pas être démarré : son statut est "
-                        + job.getStatus() + " (il doit être PENDING).");
+                throw new IllegalStateException("Job " + jobId + " cannot be started: its status is "
+                        + job.getStatus() + " (it must be PENDING).");
             }
             if (listOfNodes.isEmpty()) {
-                throw new IllegalStateException("Impossible de démarrer le job " + jobId
-                        + " : aucun participant inscrit (il en faut au moins 1).");
+                throw new IllegalStateException("Cannot start job " + jobId
+                        + ": no participant registered (at least 1 is needed).");
             }
             List<Integer> ids = new ArrayList<>();
             for (Node node : listOfNodes) {
@@ -200,7 +200,7 @@ public class Coordinator {
             job.setParticipantIds(ids);
             job.setStatus(Status.IN_PROGRESS);
             job.setCurrentRound(1);
-            log("Job " + jobId + " démarré avec " + ids.size() + " participant(s) : " + ids + ".");
+            log("Job " + jobId + " started with " + ids.size() + " participant(s): " + ids + ".");
             distributeRound(job);
         } finally {
             lock.unlock();
@@ -208,10 +208,10 @@ public class Coordinator {
     }
 
     /**
-     * Dépose une tâche dans la file du participant concerné ({@code task.getNodeId()}).
-     * La tâche reste PENDING jusqu'à ce que le participant la demande avec {@link #getTrainingTask(int)}.
+     * Puts a task in the queue of the target participant ({@code task.getNodeId()}).
+     * The task stays PENDING until the participant asks for it with {@link #getTrainingTask(int)}.
      *
-     * @throws IllegalArgumentException si le participant n'existe pas
+     * @throws IllegalArgumentException if the participant does not exist
      */
     public void dispatchTaskToNode(TrainingTask task) {
         Objects.requireNonNull(task, "task");
@@ -219,24 +219,24 @@ public class Coordinator {
         try {
             Node node = findNode(task.getNodeId());
             if (node == null) {
-                throw new IllegalArgumentException("Aucun participant avec l'id " + task.getNodeId() + ".");
+                throw new IllegalArgumentException("No participant with id " + task.getNodeId() + ".");
             }
             node.receiveTask(task);
-            log("Tâche " + task.getTaskId() + " (" + task.getTaskType() + ") déposée dans la file du participant "
-                    + describe(node) + " : job " + task.getJobId() + ", round " + task.getRound() + ".");
+            log("Task " + task.getTaskId() + " (" + task.getTaskType() + ") put in the queue of participant "
+                    + describe(node) + ": job " + task.getJobId() + ", round " + task.getRound() + ".");
         } finally {
             lock.unlock();
         }
     }
 
     /**
-     * Un participant demande une tâche (RPC GetTrainingTask, environ toutes les secondes).
-     * La prochaine tâche de sa file lui est remise et passe IN_PROGRESS.
-     * Une tâche dont le job n'est plus IN_PROGRESS (par exemple un job en échec) est abandonnée :
-     * elle n'est jamais remise.
-     * Les réponses sans tâche ne sont pas journalisées (il y en a une par seconde et par participant).
+     * A participant asks for a task (GetTrainingTask RPC, about every second).
+     * The next task in its queue is handed over to it and becomes IN_PROGRESS.
+     * A task whose job is no longer IN_PROGRESS (for example a failed job) is dropped:
+     * it is never handed over.
+     * Answers without a task are not logged (there is one per second and per participant).
      *
-     * @return NOT_REGISTERED si l'id est inconnu, NO_TASK si aucune tâche n'attend, sinon TASK avec la tâche
+     * @return NOT_REGISTERED if the id is unknown, NO_TASK if no task is waiting, otherwise TASK with the task
      */
     public TaskPoll getTrainingTask(int nodeId) {
         lock.lock();
@@ -250,13 +250,13 @@ public class Coordinator {
                 Job job = findJob(task.getJobId());
                 if (job != null && job.getStatus() == Status.IN_PROGRESS) {
                     task.setStatus(Status.IN_PROGRESS);
-                    log("Tâche " + task.getTaskId() + " (" + task.getTaskType() + ") remise au participant "
-                            + describe(node) + " via GetTrainingTask : job " + task.getJobId()
+                    log("Task " + task.getTaskId() + " (" + task.getTaskType() + ") handed over to participant "
+                            + describe(node) + " via GetTrainingTask: job " + task.getJobId()
                             + ", round " + task.getRound() + ", w = " + Arrays.toString(task.getValues())
                             + ", learningRate = " + task.getLearningRate() + ".");
                     return new TaskPoll(TaskPoll.State.TASK, task);
                 }
-                task = node.pollTask(); // tâche d'un job terminé ou en échec : abandonnée
+                task = node.pollTask(); // task of a finished or failed job: dropped
             }
             return new TaskPoll(TaskPoll.State.NO_TASK, null);
         } finally {
@@ -265,12 +265,12 @@ public class Coordinator {
     }
 
     /**
-     * Reçoit le résultat d'un participant pour un job et un round.
-     * Un résultat inattendu (job inconnu ou pas en cours, participant hors du job, autre round,
-     * doublon, taille incorrecte) est ignoré : ce n'est pas une erreur, la réponse donne la raison.
-     * Quand le dernier résultat attendu arrive, l'agrégation est lancée.
+     * Receives a participant's result for a job and a round.
+     * An unexpected result (unknown job or job not in progress, participant not in the job, other round,
+     * duplicate, wrong size) is ignored: it is not an error, the answer gives the reason.
+     * When the last expected result arrives, the aggregation is started.
      *
-     * @return accepté ou non, avec une explication
+     * @return accepted or not, with an explanation
      */
     public SubmitOutcome submitResult(int nodeId, int jobId, int round, float[] result) {
         lock.lock();
@@ -278,32 +278,32 @@ public class Coordinator {
             String origin = "participant " + describe(nodeId) + ", job " + jobId + ", round " + round;
             Job job = findJob(jobId);
             if (job == null) {
-                return ignore(origin, "job inconnu");
+                return ignore(origin, "unknown job");
             }
             if (job.getStatus() != Status.IN_PROGRESS) {
-                return ignore(origin, "le job est " + job.getStatus());
+                return ignore(origin, "the job is " + job.getStatus());
             }
             if (!job.getParticipantIds().contains(nodeId)) {
-                return ignore(origin, "ce participant ne fait pas partie du job");
+                return ignore(origin, "this participant is not part of the job");
             }
             if (round != job.getCurrentRound()) {
-                return ignore(origin, "le round courant est " + job.getCurrentRound());
+                return ignore(origin, "the current round is " + job.getCurrentRound());
             }
             if (job.getResults().containsKey(nodeId)) {
-                return ignore(origin, "résultat déjà reçu pour ce round");
+                return ignore(origin, "result already received for this round");
             }
             int expectedSize = job.getGlobalModel().getParams().size();
             if (result == null || result.length != expectedSize) {
-                return ignore(origin, "il faut " + expectedSize + " valeur(s)");
+                return ignore(origin, expectedSize + " value(s) expected");
             }
 
             job.addResult(nodeId, result);
             markTaskFinished(job, nodeId, round);
             int count = job.getResultCount();
             int expected = job.getParticipantIds().size();
-            log("Résultat reçu (" + origin + ") : " + Arrays.toString(result) + " (" + count + "/" + expected + ").");
+            log("Result received (" + origin + "): " + Arrays.toString(result) + " (" + count + "/" + expected + ").");
             SubmitOutcome outcome = new SubmitOutcome(true,
-                    "résultat " + count + "/" + expected + " reçu pour le round " + round);
+                    "result " + count + "/" + expected + " received for round " + round);
 
             if (count == expected) {
                 aggregate(jobId);
@@ -315,28 +315,28 @@ public class Coordinator {
     }
 
     /**
-     * Agrège les résultats du round courant avec la stratégie du coordinateur,
-     * met à jour le modèle global, puis dépose les tâches du round suivant
-     * ou passe le job en FINISHED après le dernier round.
+     * Aggregates the results of the current round with the coordinator's strategy,
+     * updates the global model, then puts the next round's tasks in the queues
+     * or sets the job to FINISHED after the last round.
      *
-     * @throws JobNotFoundException  si le job n'existe pas
-     * @throws IllegalStateException si le job n'est pas en cours ou si des résultats manquent
+     * @throws JobNotFoundException  if the job does not exist
+     * @throws IllegalStateException if the job is not in progress or if results are missing
      */
     public void aggregate(int jobId) {
         lock.lock();
         try {
             Job job = requireJob(jobId);
             if (job.getStatus() != Status.IN_PROGRESS) {
-                throw new IllegalStateException("Agrégation impossible : le job " + jobId + " est " + job.getStatus() + ".");
+                throw new IllegalStateException("Cannot aggregate: job " + jobId + " is " + job.getStatus() + ".");
             }
             Map<Integer, float[]> received = job.getResults();
             List<Integer> participants = job.getParticipantIds();
             if (received.size() != participants.size()) {
-                throw new IllegalStateException("Agrégation impossible : " + received.size() + "/"
-                        + participants.size() + " résultats reçus pour le job " + jobId + ".");
+                throw new IllegalStateException("Cannot aggregate: " + received.size() + "/"
+                        + participants.size() + " results received for job " + jobId + ".");
             }
 
-            // Résultats dans l'ordre des participants, pour un calcul reproductible.
+            // Results in the order of the participants, for a reproducible computation.
             List<float[]> ordered = new ArrayList<>();
             StringJoiner details = new StringJoiner(", ");
             for (int id : participants) {
@@ -349,12 +349,12 @@ public class Coordinator {
             try {
                 model = strategy.aggregate(ordered);
             } catch (RuntimeException e) {
-                failJob(job, "erreur pendant l'agrégation (" + e.getMessage() + ")");
+                failJob(job, "error during the aggregation (" + e.getMessage() + ")");
                 return;
             }
             job.setGlobalModel(model);
-            log("Agrégation (" + strategy.getClass().getSimpleName() + ") du round " + job.getCurrentRound()
-                    + "/" + job.getNumRounds() + " du job " + jobId + " : " + details + " => modèle global = " + model + ".");
+            log("Aggregation (" + strategy.getClass().getSimpleName() + ") of round " + job.getCurrentRound()
+                    + "/" + job.getNumRounds() + " of job " + jobId + ": " + details + " => global model = " + model + ".");
 
             if (job.getCurrentRound() < job.getNumRounds()) {
                 job.setCurrentRound(job.getCurrentRound() + 1);
@@ -362,7 +362,7 @@ public class Coordinator {
                 distributeRound(job);
             } else {
                 job.setStatus(Status.FINISHED);
-                log("Job " + jobId + " terminé (" + job.getNumRounds() + " round(s)). Modèle global final : " + model + ".");
+                log("Job " + jobId + " finished (" + job.getNumRounds() + " round(s)). Final global model: " + model + ".");
             }
         } finally {
             lock.unlock();
@@ -370,9 +370,9 @@ public class Coordinator {
     }
 
     /**
-     * Fait passer en FAILED tout job IN_PROGRESS dont le round courant dure depuis plus longtemps que
-     * le délai maximum, avec la liste des participants qui n'ont pas répondu.
-     * Appelée toutes les secondes par le veilleur du serveur.
+     * Sets to FAILED every IN_PROGRESS job whose current round has lasted longer than
+     * the maximum delay, with the list of the participants that did not answer.
+     * Called every second by the server's watcher.
      */
     public void checkRoundTimeouts() {
         lock.lock();
@@ -388,8 +388,8 @@ public class Coordinator {
                             missing.add(id);
                         }
                     }
-                    failJob(job, "round " + job.getCurrentRound() + " : délai de " + formatTimeout()
-                            + " dépassé, pas de réponse de : " + missing);
+                    failJob(job, "round " + job.getCurrentRound() + ": timeout of " + formatTimeout()
+                            + " exceeded, no answer from: " + missing);
                 }
             }
         } finally {
@@ -398,9 +398,9 @@ public class Coordinator {
     }
 
     /**
-     * Statut d'un job.
+     * Status of a job.
      *
-     * @throws JobNotFoundException si le job n'existe pas
+     * @throws JobNotFoundException if the job does not exist
      */
     public Status getJobStatus(int jobId) {
         lock.lock();
@@ -412,9 +412,9 @@ public class Coordinator {
     }
 
     /**
-     * Le job lui-même, pour lire son statut, son round courant, son modèle global et son motif d'échec.
+     * The job itself, to read its status, its current round, its global model and its failure reason.
      *
-     * @throws JobNotFoundException si le job n'existe pas
+     * @throws JobNotFoundException if the job does not exist
      */
     public Job getJob(int jobId) {
         lock.lock();
@@ -425,14 +425,14 @@ public class Coordinator {
         }
     }
 
-    // ===================== Méthodes internes (appelées sous le verrou) =====================
+    // ===================== Internal methods (called under the lock) =====================
 
-    /** Crée une tâche TRAIN pour chaque participant du job (round courant) et la dépose dans sa file. */
+    /** Creates a TRAIN task for each participant of the job (current round) and puts it in its queue. */
     private void distributeRound(Job job) {
         float[] w = job.getGlobalModel().toArray();
         job.setRoundStartMillis(clock.millis());
-        log("Round " + job.getCurrentRound() + "/" + job.getNumRounds() + " du job " + job.getJobId()
-                + " : dépôt des tâches pour " + job.getParticipantIds().size() + " participant(s), délai maximum "
+        log("Round " + job.getCurrentRound() + "/" + job.getNumRounds() + " of job " + job.getJobId()
+                + ": putting the tasks in the queues of " + job.getParticipantIds().size() + " participant(s), maximum delay "
                 + formatTimeout() + ".");
         for (int nodeId : job.getParticipantIds()) {
             TrainingTask task = new TrainingTask(nextTaskId++, nodeId, TaskType.TRAIN,
@@ -442,7 +442,7 @@ public class Coordinator {
         }
     }
 
-    /** Passe la tâche TRAIN du participant pour ce round en FINISHED. */
+    /** Sets the participant's TRAIN task for this round to FINISHED. */
     private void markTaskFinished(Job job, int nodeId, int round) {
         for (TrainingTask task : job.getTasks()) {
             if (task.getNodeId() == nodeId && task.getRound() == round && task.getTaskType() == TaskType.TRAIN) {
@@ -451,7 +451,7 @@ public class Coordinator {
         }
     }
 
-    /** Passe le job en FAILED avec son motif, et ses tâches non terminées en FAILED. */
+    /** Sets the job to FAILED with its reason, and its unfinished tasks to FAILED. */
     private void failJob(Job job, String reason) {
         job.setStatus(Status.FAILED);
         job.setFailureReason(reason);
@@ -460,16 +460,16 @@ public class Coordinator {
                 task.setStatus(Status.FAILED);
             }
         }
-        log("Job " + job.getJobId() + " en échec (FAILED) : " + reason + ".");
+        log("Job " + job.getJobId() + " failed (FAILED): " + reason + ".");
     }
 
-    /** Ignore un résultat : message dans les logs et réponse « non accepté » avec la raison. */
+    /** Ignores a result: message in the logs and a "not accepted" answer with the reason. */
     private static SubmitOutcome ignore(String origin, String reason) {
-        log("Résultat ignoré (" + origin + ") : " + reason + ".");
-        return new SubmitOutcome(false, "ignoré : " + reason);
+        log("Result ignored (" + origin + "): " + reason + ".");
+        return new SubmitOutcome(false, "ignored: " + reason);
     }
 
-    /** Délai par round lisible, par exemple « 30 s ». */
+    /** Readable delay per round, for example "30 s". */
     private String formatTimeout() {
         long millis = roundTimeout.toMillis();
         return millis % 1000 == 0 ? (millis / 1000) + " s" : millis + " ms";
@@ -505,7 +505,7 @@ public class Coordinator {
         return node.getId() + " (" + node.getName() + ")";
     }
 
-    /** « 1 (A) » si le participant est inscrit, sinon seulement « 1 ». */
+    /** "1 (A)" if the participant is registered, otherwise just "1". */
     private String describe(int nodeId) {
         Node node = findNode(nodeId);
         return node == null ? String.valueOf(nodeId) : describe(node);

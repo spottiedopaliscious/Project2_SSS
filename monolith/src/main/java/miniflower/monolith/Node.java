@@ -9,14 +9,14 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 
 /**
- * Un participant de l'apprentissage fédéré.
+ * A participant in federated learning.
  *
- * <p>Il garde ses données localement, reçoit des tâches du {@link Coordinator},
- * entraîne localement le modèle et renvoie son résultat.</p>
+ * <p>It keeps its data locally, receives tasks from the {@link Coordinator},
+ * trains the model locally and sends back its result.</p>
  *
- * <p>Stéréotype «Thread» du diagramme : chaque participant s'exécute dans son propre thread,
- * créé avec {@code new Thread(node)}. La classe implémente {@link Runnable} au lieu d'étendre
- * {@link Thread}, pour garder {@code getId(): int} sans conflit avec {@code Thread.getId(): long}.</p>
+ * <p>«Thread» stereotype of the diagram: each participant runs in its own thread,
+ * created with {@code new Thread(node)}. The class implements {@link Runnable} instead of extending
+ * {@link Thread}, to keep {@code getId(): int} without a conflict with {@code Thread.getId(): long}.</p>
  */
 public class Node implements Runnable {
 
@@ -24,21 +24,21 @@ public class Node implements Runnable {
 
     private final int nodeId;
     private final String name;
-    /** Données locales : elles ne quittent jamais le participant (aucun accesseur public). */
+    /** Local data: it never leaves the participant (no public accessor). */
     private final List<Float> localData;
     private final Coordinator coordinator;
 
-    /** File d'attente des tâches reçues, remplie par {@link #receiveTask(TrainingTask)}. */
+    /** Queue of the received tasks, filled by {@link #receiveTask(TrainingTask)}. */
     private final BlockingQueue<TrainingTask> taskQueue = new LinkedBlockingQueue<>();
-    /** Tâche en cours de traitement (utilisée par {@link #sendResult(float[])}). Lue par ce seul thread. */
+    /** Task being processed (used by {@link #sendResult(float[])}). Read by this thread only. */
     private TrainingTask currentTask;
 
     public Node(int nodeId, String name, List<Float> localData, Coordinator coordinator) {
         if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException("Le nom du participant est obligatoire.");
+            throw new IllegalArgumentException("The participant's name is required.");
         }
         if (localData == null || localData.isEmpty()) {
-            throw new IllegalArgumentException("Le participant " + name.strip() + " doit avoir au moins une donnée locale.");
+            throw new IllegalArgumentException("Participant " + name.strip() + " must have at least one local data value.");
         }
         this.nodeId = nodeId;
         this.name = name.strip();
@@ -50,51 +50,51 @@ public class Node implements Runnable {
         return nodeId;
     }
 
-    /** Nom du participant (affichage). */
+    /** Name of the participant (for display). */
     public String getName() {
         return name;
     }
 
-    /** Dépose une tâche dans la file d'attente du participant. Appelée par {@code dispatchTaskToNode}. */
+    /** Puts a task in the participant's queue. Called by {@code dispatchTaskToNode}. */
     public void receiveTask(TrainingTask task) {
         taskQueue.add(Objects.requireNonNull(task, "task"));
     }
 
     /**
-     * Boucle du thread : prendre une tâche dans la file ;
-     * si TRAIN, entraîner puis envoyer le résultat ; si STOP, terminer le thread.
+     * Thread loop: take a task from the queue;
+     * if TRAIN, train then send the result; if STOP, end the thread.
      */
     @Override
     public void run() {
-        log("Thread démarré (données locales : " + localData + "), en attente de tâches.");
+        log("Thread started (local data: " + localData + "), waiting for tasks.");
         try {
             while (true) {
                 TrainingTask task = taskQueue.take();
                 currentTask = task;
                 if (task.getTaskType() == TaskType.STOP) {
                     task.setStatus(Status.FINISHED);
-                    log("Tâche " + task.getTaskId() + " (STOP) reçue : arrêt du thread.");
+                    log("Task " + task.getTaskId() + " (STOP) received: stopping the thread.");
                     return;
                 }
-                log("Tâche " + task.getTaskId() + " (TRAIN) reçue : job " + task.getJobId()
+                log("Task " + task.getTaskId() + " (TRAIN) received: job " + task.getJobId()
                         + ", round " + task.getRound() + ".");
                 try {
                     float[] result = train(task);
                     sendResult(result);
                 } catch (RuntimeException e) {
-                    log("Erreur pendant la tâche " + task.getTaskId() + " : " + e.getMessage());
+                    log("Error during task " + task.getTaskId() + ": " + e.getMessage());
                 }
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            log("Thread interrompu : arrêt.");
+            log("Thread interrupted: stopping.");
         }
     }
 
     /**
-     * Entraînement local simulé, appliqué à chaque paramètre du modèle reçu :
-     * {@code w_local = w + learningRate × (moyenne(localData) − w)}.
-     * Avec learningRate = 1, le participant renvoie la moyenne de ses données.
+     * Simulated local training, applied to each parameter of the received model:
+     * {@code w_local = w + learningRate × (mean(localData) − w)}.
+     * With learningRate = 1, the participant sends back the mean of its data.
      */
     public float[] train(TrainingTask task) {
         Objects.requireNonNull(task, "task");
@@ -105,18 +105,18 @@ public class Node implements Runnable {
         for (int i = 0; i < w.length; i++) {
             local[i] = w[i] + learningRate * (mean - w[i]);
         }
-        log("Entraînement local : moyenne(localData) = " + mean + ", w = " + Arrays.toString(w)
+        log("Local training: mean(localData) = " + mean + ", w = " + Arrays.toString(w)
                 + ", learningRate = " + learningRate + " -> w_local = " + Arrays.toString(local));
         return local;
     }
 
-    /** Envoie au coordinateur le résultat de la tâche en cours. */
+    /** Sends the result of the current task to the coordinator. */
     public void sendResult(float[] result) {
         TrainingTask task = currentTask;
         if (task == null) {
-            throw new IllegalStateException("Aucune tâche en cours : aucun résultat à envoyer.");
+            throw new IllegalStateException("No current task: no result to send.");
         }
-        log("Envoi du résultat au coordinateur : " + Arrays.toString(result));
+        log("Sending the result to the coordinator: " + Arrays.toString(result));
         coordinator.submitResult(nodeId, task.getJobId(), task.getRound(), result);
     }
 

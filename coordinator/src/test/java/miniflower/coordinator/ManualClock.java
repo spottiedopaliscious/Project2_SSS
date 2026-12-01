@@ -7,8 +7,8 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 
 /**
- * Horloge de test : le temps n'avance que lorsqu'on appelle {@link #advance(Duration)}.
- * Elle permet de tester le délai par round sans attendre 30 vraies secondes.
+ * Test clock: time only moves forward when {@link #advance(Duration)} is called.
+ * It makes it possible to test the delay per round without waiting 30 real seconds.
  */
 public final class ManualClock extends Clock {
 

@@ -1,14 +1,14 @@
 package miniflower.coordinator;
 
 /**
- * Levée quand aucun job ne porte l'identifiant demandé.
- * La couche gRPC la traduit en code {@code NOT_FOUND}.
+ * Thrown when no job has the requested identifier.
+ * The gRPC layer translates it into the {@code NOT_FOUND} code.
  */
 public class JobNotFoundException extends RuntimeException {
 
     private static final long serialVersionUID = 1L;
 
     public JobNotFoundException(int jobId) {
-        super("Aucun job avec l'id " + jobId + ".");
+        super("No job with id " + jobId + ".");
     }
 }

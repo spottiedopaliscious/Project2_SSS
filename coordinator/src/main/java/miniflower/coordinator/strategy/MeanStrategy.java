@@ -5,8 +5,8 @@ import java.util.List;
 import miniflower.coordinator.model.Model;
 
 /**
- * Agrégation par la moyenne (FedAvg avec des participants qui ont le même nombre d'échantillons).
- * Exemple de l'énoncé : (10 + 20 + 30) / 3 = 20.
+ * Aggregation by the mean (FedAvg with participants that have the same number of samples).
+ * Example from the assignment: (10 + 20 + 30) / 3 = 20.
  */
 public class MeanStrategy implements AggregationStrategy {
 

@@ -6,8 +6,8 @@ import java.util.List;
 import miniflower.coordinator.model.Model;
 
 /**
- * Agrégation par la médiane, plus robuste aux valeurs extrêmes.
- * Avec un nombre pair de résultats, on prend la moyenne des deux valeurs centrales.
+ * Aggregation by the median, more robust to extreme values.
+ * With an even number of results, the mean of the two middle values is used.
  */
 public class MedianStrategy implements AggregationStrategy {
 

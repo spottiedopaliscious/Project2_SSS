@@ -12,14 +12,14 @@ import org.junit.jupiter.api.Test;
 class ModelTest {
 
     @Test
-    @DisplayName("float[] -> Model -> float[] redonne les mêmes valeurs")
+    @DisplayName("float[] -> Model -> float[] gives back the same values")
     void roundTrip() {
         float[] values = {1.5f, -2f, 30f};
         assertArrayEquals(values, Model.fromArray(values).toArray());
     }
 
     @Test
-    @DisplayName("Les paramètres sont nommés w0, w1, ... dans l'ordre")
+    @DisplayName("The parameters are named w0, w1, ... in order")
     void paramsAreNamed() {
         List<Param> params = Model.fromArray(new float[]{4f, 5f}).getParams();
         assertEquals(2, params.size());
@@ -37,7 +37,7 @@ class ModelTest {
     }
 
     @Test
-    @DisplayName("Le modèle ne change pas si on modifie les tableaux utilisés")
+    @DisplayName("The model does not change if the arrays used are modified")
     void modelIsImmutable() {
         float[] values = {1f};
         Model model = Model.fromArray(values);
@@ -47,7 +47,7 @@ class ModelTest {
     }
 
     @Test
-    @DisplayName("ModelParam : getValue() et getParamValue() renvoient la même valeur")
+    @DisplayName("ModelParam: getValue() and getParamValue() return the same value")
     void modelParamValues() {
         ModelParam param = new ModelParam("w0", 2.5f);
         assertEquals("w0", param.getType());
@@ -56,7 +56,7 @@ class ModelTest {
     }
 
     @Test
-    @DisplayName("Un modèle sans paramètre est refusé (multiplicité 1..*)")
+    @DisplayName("A model without a parameter is refused (multiplicity 1..*)")
     void emptyModelIsRefused() {
         assertThrows(IllegalArgumentException.class, () -> Model.fromArray(new float[0]));
         assertThrows(IllegalArgumentException.class, () -> new Model(List.of()));

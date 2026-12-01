@@ -16,8 +16,8 @@ import org.junit.jupiter.api.Test;
 import miniflower.coordinator.strategy.MeanStrategy;
 
 /**
- * Tests du Coordinator sans réseau : les participants sont simulés par des appels directs
- * à getTrainingTask et submitResult (ce que font les RPC du même nom).
+ * Tests of the Coordinator without a network: the participants are simulated by direct calls
+ * to getTrainingTask and submitResult (what the RPCs of the same name do).
  */
 class CoordinatorTest {
 
@@ -26,9 +26,9 @@ class CoordinatorTest {
     private final ManualClock clock = new ManualClock();
     private final Coordinator coordinator = new Coordinator(new MeanStrategy(), Duration.ofSeconds(30), clock);
 
-    // ----- Outils -----
+    // ----- Helpers -----
 
-    /** Inscrit A (id 1) et B (id 2), puis crée et démarre un job. */
+    /** Registers A (id 1) and B (id 2), then creates and starts a job. */
     private int startJobWithAandB(int numRounds, float learningRate) {
         assertTrue(coordinator.register(new Node(1, "A")));
         assertTrue(coordinator.register(new Node(2, "B")));
@@ -38,8 +38,8 @@ class CoordinatorTest {
     }
 
     /**
-     * Entraînement local simulé (fait par le participant Python dans le vrai système) :
-     * w_local = w + learningRate × (moyenne des données locales − w).
+     * Simulated local training (done by the Python participant in the real system):
+     * w_local = w + learningRate × (mean of the local data − w).
      */
     private static float[] localUpdate(TrainingTask task, float localMean) {
         float[] w = task.getValues();
@@ -50,10 +50,10 @@ class CoordinatorTest {
         return local;
     }
 
-    /** Un participant relève sa file, entraîne et renvoie son résultat. */
+    /** A participant checks its queue, trains and sends back its result. */
     private SubmitOutcome participantPlaysRound(int nodeId, float localMean) {
         TaskPoll poll = coordinator.getTrainingTask(nodeId);
-        assertEquals(TaskPoll.State.TASK, poll.state(), "le participant " + nodeId + " devrait recevoir une tâche");
+        assertEquals(TaskPoll.State.TASK, poll.state(), "participant " + nodeId + " should receive a task");
         TrainingTask task = poll.task();
         return coordinator.submitResult(nodeId, task.getJobId(), task.getRound(), localUpdate(task, localMean));
     }
@@ -62,10 +62,10 @@ class CoordinatorTest {
         return job.getGlobalModel().toArray()[0];
     }
 
-    // ----- Scénarios -----
+    // ----- Scenarios -----
 
     @Test
-    @DisplayName("Démo : A renvoie 10, B renvoie 30, le modèle global vaut (10 + 30) / 2 = 20")
+    @DisplayName("Demo: A sends back 10, B sends back 30, the global model is (10 + 30) / 2 = 20")
     void twoParticipantsGive20() {
         int jobId = startJobWithAandB(1, 1.0f);
 
@@ -89,7 +89,7 @@ class CoordinatorTest {
     }
 
     @Test
-    @DisplayName("getTrainingTask : non inscrit, puis pas de tâche, puis tâche (qui passe IN_PROGRESS et sort de la file)")
+    @DisplayName("getTrainingTask: not registered, then no task, then a task (which becomes IN_PROGRESS and leaves the queue)")
     void getTrainingTaskThreeStates() {
         TaskPoll unknown = coordinator.getTrainingTask(1);
         assertEquals(TaskPoll.State.NOT_REGISTERED, unknown.state());
@@ -99,10 +99,10 @@ class CoordinatorTest {
         assertEquals(TaskPoll.State.NO_TASK, coordinator.getTrainingTask(1).state());
 
         int jobId = coordinator.createJob(1, 1.0f);
-        assertEquals(TaskPoll.State.NO_TASK, coordinator.getTrainingTask(1).state(), "job créé mais pas démarré");
+        assertEquals(TaskPoll.State.NO_TASK, coordinator.getTrainingTask(1).state(), "job created but not started");
         coordinator.startJob(jobId);
         TrainingTask deposited = coordinator.getJob(jobId).getTasks().get(0);
-        assertEquals(Status.PENDING, deposited.getTaskStatus(), "dans la file, la tâche attend");
+        assertEquals(Status.PENDING, deposited.getTaskStatus(), "in the queue, the task waits");
 
         TaskPoll poll = coordinator.getTrainingTask(1);
         assertEquals(TaskPoll.State.TASK, poll.state());
@@ -115,55 +115,55 @@ class CoordinatorTest {
         assertArrayEquals(new float[]{0f}, task.getValues(), DELTA);
         assertEquals(1.0f, task.getLearningRate(), DELTA);
 
-        assertEquals(TaskPoll.State.NO_TASK, coordinator.getTrainingTask(1).state(), "la tâche a quitté la file");
+        assertEquals(TaskPoll.State.NO_TASK, coordinator.getTrainingTask(1).state(), "the task has left the queue");
     }
 
     @Test
-    @DisplayName("Un résultat ignoré renvoie « non accepté » avec la raison, sans erreur")
+    @DisplayName("An ignored result returns \"not accepted\" with the reason, without an error")
     void ignoredResultsAreNotAccepted() {
         int jobId = startJobWithAandB(1, 1.0f);
         TrainingTask taskA = coordinator.getTrainingTask(1).task();
-        coordinator.register(new Node(3, "C")); // inscrit après le démarrage : hors du job
+        coordinator.register(new Node(3, "C")); // registered after the start: not in the job
 
         SubmitOutcome wrongRound = coordinator.submitResult(1, jobId, 2, new float[]{10f});
         assertFalse(wrongRound.accepted());
-        assertEquals("ignoré : le round courant est 1", wrongRound.message());
+        assertEquals("ignored: the current round is 1", wrongRound.message());
 
-        assertEquals("ignoré : job inconnu", coordinator.submitResult(1, 42, 1, new float[]{10f}).message());
-        assertEquals("ignoré : ce participant ne fait pas partie du job",
+        assertEquals("ignored: unknown job", coordinator.submitResult(1, 42, 1, new float[]{10f}).message());
+        assertEquals("ignored: this participant is not part of the job",
                 coordinator.submitResult(3, jobId, 1, new float[]{10f}).message());
-        assertEquals("ignoré : il faut 1 valeur(s)",
+        assertEquals("ignored: 1 value(s) expected",
                 coordinator.submitResult(1, jobId, 1, new float[]{10f, 11f}).message());
 
         assertTrue(coordinator.submitResult(1, jobId, 1, localUpdate(taskA, 10f)).accepted());
         SubmitOutcome duplicate = coordinator.submitResult(1, jobId, 1, new float[]{99f});
         assertFalse(duplicate.accepted());
-        assertEquals("ignoré : résultat déjà reçu pour ce round", duplicate.message());
+        assertEquals("ignored: result already received for this round", duplicate.message());
 
         participantPlaysRound(2, 30f);
         SubmitOutcome late = coordinator.submitResult(2, jobId, 1, new float[]{30f});
         assertFalse(late.accepted());
-        assertEquals("ignoré : le job est FINISHED", late.message());
+        assertEquals("ignored: the job is FINISHED", late.message());
 
-        // Les résultats ignorés n'ont rien changé : (10 + 30) / 2 = 20.
+        // The ignored results changed nothing: (10 + 30) / 2 = 20.
         assertEquals(20f, w0(coordinator.getJob(jobId)), DELTA);
     }
 
     @Test
-    @DisplayName("Plusieurs rounds, learningRate = 0.5 : 10 après le round 1, puis 15 après le round 2")
+    @DisplayName("Several rounds, learningRate = 0.5: 10 after round 1, then 15 after round 2")
     void multiRoundWithHalfLearningRate() {
         int jobId = startJobWithAandB(2, 0.5f);
 
-        // Round 1 : w = 0 ; A renvoie 0 + 0.5 × (10 − 0) = 5, B renvoie 0 + 0.5 × (30 − 0) = 15.
+        // Round 1: w = 0; A sends back 0 + 0.5 × (10 − 0) = 5, B sends back 0 + 0.5 × (30 − 0) = 15.
         participantPlaysRound(1, 10f);
         participantPlaysRound(2, 30f);
         Job job = coordinator.getJob(jobId);
         assertEquals(Status.IN_PROGRESS, job.getStatus());
         assertEquals(2, job.getCurrentRound());
         assertEquals(10f, w0(job), DELTA);
-        assertEquals(0, job.getResultCount(), "les résultats du round 2 repartent de zéro");
+        assertEquals(0, job.getResultCount(), "the round 2 results start again from zero");
 
-        // Round 2 : les nouvelles tâches contiennent le modèle global obtenu au round 1.
+        // Round 2: the new tasks contain the global model obtained in round 1.
         TaskPoll pollA = coordinator.getTrainingTask(1);
         assertEquals(2, pollA.task().getRound());
         assertArrayEquals(new float[]{10f}, pollA.task().getValues(), DELTA);
@@ -175,67 +175,67 @@ class CoordinatorTest {
     }
 
     @Test
-    @DisplayName("Délai par round dépassé : job FAILED avec le motif, tâche restante jamais remise, résultat tardif ignoré")
+    @DisplayName("Round timeout exceeded: job FAILED with the reason, remaining task never handed over, late result ignored")
     void roundTimeoutFailsJob() {
         int jobId = startJobWithAandB(1, 1.0f);
-        int pendingJob = coordinator.createJob(1, 1.0f); // jamais démarré : pas concerné par le délai
-        participantPlaysRound(1, 10f);                   // A répond, B ne répond jamais
+        int pendingJob = coordinator.createJob(1, 1.0f); // never started: not affected by the timeout
+        participantPlaysRound(1, 10f);                   // A answers, B never answers
 
         clock.advance(Duration.ofSeconds(29));
         coordinator.checkRoundTimeouts();
-        assertEquals(Status.IN_PROGRESS, coordinator.getJobStatus(jobId), "29 s : encore dans le délai");
+        assertEquals(Status.IN_PROGRESS, coordinator.getJobStatus(jobId), "29 s: still within the delay");
 
         clock.advance(Duration.ofSeconds(2));
         coordinator.checkRoundTimeouts();
         Job job = coordinator.getJob(jobId);
         assertEquals(Status.FAILED, job.getStatus());
-        assertEquals("round 1 : délai de 30 s dépassé, pas de réponse de : [2]", job.getFailureReason());
+        assertEquals("round 1: timeout of 30 s exceeded, no answer from: [2]", job.getFailureReason());
         assertEquals(Status.PENDING, coordinator.getJobStatus(pendingJob));
 
-        // La tâche de B est encore dans sa file, mais son job n'est plus IN_PROGRESS : elle n'est pas remise.
+        // B's task is still in its queue, but its job is no longer IN_PROGRESS: it is not handed over.
         assertEquals(TaskPoll.State.NO_TASK, coordinator.getTrainingTask(2).state());
         SubmitOutcome late = coordinator.submitResult(2, jobId, 1, new float[]{30f});
         assertFalse(late.accepted());
-        assertEquals("ignoré : le job est FAILED", late.message());
+        assertEquals("ignored: the job is FAILED", late.message());
 
         List<TrainingTask> tasks = job.getTasks();
-        assertEquals(Status.FINISHED, tasks.get(0).getTaskStatus(), "tâche de A : résultat accepté avant l'échec");
-        assertEquals(Status.FAILED, tasks.get(1).getTaskStatus(), "tâche de B : jamais terminée");
+        assertEquals(Status.FINISHED, tasks.get(0).getTaskStatus(), "A's task: result accepted before the failure");
+        assertEquals(Status.FAILED, tasks.get(1).getTaskStatus(), "B's task: never finished");
     }
 
     @Test
-    @DisplayName("Le délai repart à zéro à chaque round")
+    @DisplayName("The delay starts again from zero at each round")
     void roundTimerRestartsEachRound() {
         int jobId = startJobWithAandB(2, 1.0f);
         clock.advance(Duration.ofSeconds(20));
         participantPlaysRound(1, 10f);
-        participantPlaysRound(2, 30f); // fin du round 1 à t = 20 s, le round 2 commence
+        participantPlaysRound(2, 30f); // end of round 1 at t = 20 s, round 2 starts
 
-        clock.advance(Duration.ofSeconds(25)); // t = 45 s : 25 s dans le round 2
+        clock.advance(Duration.ofSeconds(25)); // t = 45 s: 25 s into round 2
         coordinator.checkRoundTimeouts();
         assertEquals(Status.IN_PROGRESS, coordinator.getJobStatus(jobId));
 
-        clock.advance(Duration.ofSeconds(6)); // 31 s dans le round 2
+        clock.advance(Duration.ofSeconds(6)); // 31 s into round 2
         coordinator.checkRoundTimeouts();
         assertEquals(Status.FAILED, coordinator.getJobStatus(jobId));
-        assertEquals("round 2 : délai de 30 s dépassé, pas de réponse de : [1, 2]",
+        assertEquals("round 2: timeout of 30 s exceeded, no answer from: [1, 2]",
                 coordinator.getJob(jobId).getFailureReason());
     }
 
     @Test
-    @DisplayName("Retirer un participant pendant un job : le job passe en FAILED avec un motif")
+    @DisplayName("Removing a participant during a job: the job becomes FAILED with a reason")
     void removeNodeFailsJob() {
         int jobId = startJobWithAandB(1, 1.0f);
         coordinator.removeNode(2);
 
         assertEquals(Status.FAILED, coordinator.getJobStatus(jobId));
-        assertEquals("le participant 2 (B) a été retiré", coordinator.getJob(jobId).getFailureReason());
+        assertEquals("participant 2 (B) was removed", coordinator.getJob(jobId).getFailureReason());
         assertEquals(1, coordinator.getListOfNodes().size());
         assertEquals(TaskPoll.State.NOT_REGISTERED, coordinator.getTrainingTask(2).state());
     }
 
     @Test
-    @DisplayName("Erreurs : job inconnu, démarrage impossible, paramètres invalides, id déjà utilisé")
+    @DisplayName("Errors: unknown job, cannot start, invalid parameters, id already used")
     void errors() {
         assertThrows(JobNotFoundException.class, () -> coordinator.startJob(42));
         assertThrows(JobNotFoundException.class, () -> coordinator.getJob(42));
@@ -243,13 +243,13 @@ class CoordinatorTest {
 
         int jobId = coordinator.createJob(1, 1.0f);
         IllegalStateException noParticipant = assertThrows(IllegalStateException.class, () -> coordinator.startJob(jobId));
-        assertTrue(noParticipant.getMessage().contains("aucun participant"), noParticipant.getMessage());
+        assertTrue(noParticipant.getMessage().contains("no participant"), noParticipant.getMessage());
         assertEquals(Status.PENDING, coordinator.getJobStatus(jobId));
 
         assertTrue(coordinator.register(new Node(1, "A")));
-        assertFalse(coordinator.register(new Node(1, "A bis")), "id déjà utilisé");
+        assertFalse(coordinator.register(new Node(1, "A bis")), "id already used");
         coordinator.startJob(jobId);
-        assertThrows(IllegalStateException.class, () -> coordinator.startJob(jobId), "déjà démarré");
+        assertThrows(IllegalStateException.class, () -> coordinator.startJob(jobId), "already started");
 
         assertThrows(IllegalArgumentException.class, () -> coordinator.createJob(0, 1.0f));
         assertThrows(IllegalArgumentException.class, () -> coordinator.createJob(1, 0f));
@@ -258,14 +258,14 @@ class CoordinatorTest {
     }
 
     @Test
-    @DisplayName("Inscription refusée pour un id inférieur à 1 (0 est aussi la valeur d'un champ proto3 non rempli)")
+    @DisplayName("Registration refused for an id lower than 1 (0 is also the value of a proto3 field that was not set)")
     void registerRejectsIdBelowOne() {
         IllegalArgumentException zero = assertThrows(IllegalArgumentException.class,
-                () -> coordinator.register(new Node(0, "Zéro")));
-        assertEquals("L'identifiant du participant doit être au moins 1 (reçu : 0).", zero.getMessage());
-        assertThrows(IllegalArgumentException.class, () -> coordinator.register(new Node(-1, "Moins un")));
-        assertTrue(coordinator.getListOfNodes().isEmpty(), "aucun des deux n'est inscrit");
+                () -> coordinator.register(new Node(0, "Zero")));
+        assertEquals("The participant identifier must be at least 1 (received: 0).", zero.getMessage());
+        assertThrows(IllegalArgumentException.class, () -> coordinator.register(new Node(-1, "Minus one")));
+        assertTrue(coordinator.getListOfNodes().isEmpty(), "neither of them is registered");
 
-        assertTrue(coordinator.register(new Node(1, "A")), "l'id 1 reste accepté");
+        assertTrue(coordinator.register(new Node(1, "A")), "id 1 is still accepted");
     }
 }

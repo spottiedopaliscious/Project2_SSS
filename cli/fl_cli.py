@@ -1,13 +1,13 @@
-"""Management Client (CLI) de la version distribuée (phase 2).
+"""Management Client (CLI) of the distributed version (phase 2).
 
-Client gRPC du coordinateur, utilisé pour piloter l'apprentissage fédéré : inscrire les
-participants, les lister, créer et démarrer un job, puis consulter son statut et le
-résultat global.
+gRPC client of the coordinator, used to drive federated learning: register the
+participants, list them, create and start a job, then check its status and the
+global result.
 
-Une commande = un appel RPC, puis le programme se termine. Seule exception : watch, qui
-répète GetTrainingStatus chaque seconde jusqu'à la fin du job.
+One command = one RPC call, then the program ends. The only exception: watch, which
+repeats GetTrainingStatus every second until the end of the job.
 
-Lancement, depuis la racine du dépôt (venv activé, code généré avec scripts/gen_python.sh) :
+Run it from the root of the repository (venv activated, code generated with scripts/gen_python.sh):
     python cli/fl_cli.py register --id 1 --name A
     python cli/fl_cli.py list
     python cli/fl_cli.py create-job --rounds 1 --learning-rate 1.0
@@ -22,91 +22,91 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-# Le code gRPC généré se trouve dans un seul dossier, generated/ (à la racine du dépôt),
-# partagé avec les participants (participant/). On l'ajoute au chemin d'import.
+# The generated gRPC code is in a single folder, generated/ (at the root of the repository),
+# shared with the participants (participant/). It is added to the import path.
 GENERATED_DIR = Path(__file__).resolve().parent.parent / "generated"
 sys.path.insert(0, str(GENERATED_DIR))
 
 try:
     import grpc
 except ImportError:
-    sys.exit("Erreur : le module grpc est introuvable. Activez le venv du projet "
-             "(source .venv/bin/activate) et installez les dépendances "
+    sys.exit("Error: the grpc module cannot be found. Activate the project's venv "
+             "(source .venv/bin/activate) and install the dependencies "
              "(python -m pip install -r requirements.txt).")
 
 try:
     import federated_pb2 as pb
     import federated_pb2_grpc as pb_grpc
 except ImportError:
-    sys.exit(f"Erreur : code gRPC introuvable dans {GENERATED_DIR}. "
-             "Générez-le avec : scripts/gen_python.sh")
+    sys.exit(f"Error: gRPC code not found in {GENERATED_DIR}. "
+             "Generate it with: scripts/gen_python.sh")
 
 DEFAULT_COORDINATOR = "localhost:50051"
 DEFAULT_LEARNING_RATE = 1.0
-# Durée maximale d'un appel gRPC, en secondes (au-delà : DEADLINE_EXCEEDED).
+# Maximum duration of a gRPC call, in seconds (beyond it: DEADLINE_EXCEEDED).
 RPC_TIMEOUT = 5.0
-# Secondes entre deux appels à GetTrainingStatus (commande watch).
+# Seconds between two calls to GetTrainingStatus (watch command).
 WATCH_INTERVAL = 1.0
 
-# Codes de sortie du programme. Le code 2 (option invalide) est donné par argparse.
+# Exit codes of the program. Code 2 (invalid option) is given by argparse.
 EXIT_OK = 0
 EXIT_RPC_ERROR = 1
-EXIT_INTERRUPTED = 130  # Ctrl+C : convention des shells (128 + numéro de SIGINT)
+EXIT_INTERRUPTED = 130  # Ctrl+C: shell convention (128 + SIGINT number)
 
-# Limites des champs int32 du .proto (id, job, nombre de rounds).
+# Limits of the int32 fields of the .proto (id, job, number of rounds).
 INT32_MIN, INT32_MAX = -2**31, 2**31 - 1
 
-# Explication courte des codes d'erreur gRPC (section 3 de l'architecture distribuée).
+# Short explanation of the gRPC error codes (section 3 of the distributed architecture).
 ERROR_EXPLANATIONS = {
-    grpc.StatusCode.ALREADY_EXISTS: "cet élément existe déjà",
-    grpc.StatusCode.NOT_FOUND: "élément introuvable",
-    grpc.StatusCode.FAILED_PRECONDITION: "action impossible dans l'état actuel",
-    grpc.StatusCode.INVALID_ARGUMENT: "paramètre refusé par le coordinateur",
-    grpc.StatusCode.UNAVAILABLE: "coordinateur indisponible",
-    grpc.StatusCode.DEADLINE_EXCEEDED: "pas de réponse dans le délai",
+    grpc.StatusCode.ALREADY_EXISTS: "this item already exists",
+    grpc.StatusCode.NOT_FOUND: "item not found",
+    grpc.StatusCode.FAILED_PRECONDITION: "action not possible in the current state",
+    grpc.StatusCode.INVALID_ARGUMENT: "parameter refused by the coordinator",
+    grpc.StatusCode.UNAVAILABLE: "coordinator unavailable",
+    grpc.StatusCode.DEADLINE_EXCEEDED: "no answer within the delay",
 }
 
-# Statuts après lesquels un job n'évolue plus : la commande watch s'arrête.
+# Statuses after which a job no longer changes: the watch command stops.
 FINAL_STATUSES = (pb.STATUS_FINISHED, pb.STATUS_FAILED)
 
 
 # ---------------------------------------------------------------------------
-# Affichage
+# Display
 # ---------------------------------------------------------------------------
 
 def format_number(value):
-    """Affiche un nombre reçu en float 32 bits.
+    """Displays a number received as a 32-bit float.
 
-    0.1 arrive comme 0.10000000149... : on arrondit à 6 décimales, seulement pour l'affichage.
+    0.1 arrives as 0.10000000149...: it is rounded to 6 decimals, for display only.
     """
     return str(round(value, 6))
 
 
 def format_params(model):
-    """Les paramètres d'un modèle, ex. « w0 = 20.0 » ou « w0 = 20.0, w1 = 5.0 »."""
+    """The parameters of a model, e.g. "w0 = 20.0" or "w0 = 20.0, w1 = 5.0"."""
     return ", ".join(f"{param.type} = {format_number(param.value)}" for param in model.params)
 
 
 def format_model(model):
-    """Un modèle entre crochets, ex. « [w0 = 20.0] »."""
+    """A model in square brackets, e.g. "[w0 = 20.0]"."""
     return f"[{format_params(model)}]"
 
 
 def format_ids(ids):
-    """Une liste d'identifiants, ex. « [1, 2] »."""
+    """A list of identifiers, e.g. "[1, 2]"."""
     return "[" + ", ".join(str(value) for value in ids) + "]"
 
 
 def status_name(status):
-    """Nom lisible d'un statut : STATUS_FINISHED → FINISHED."""
+    """Readable name of a status: STATUS_FINISHED → FINISHED."""
     try:
         return pb.Status.Name(status).removeprefix("STATUS_")
     except ValueError:
-        return f"inconnu ({status})"
+        return f"unknown ({status})"
 
 
 def format_table(headers, rows):
-    """Un petit tableau texte, colonnes alignées à gauche."""
+    """A small text table, columns aligned to the left."""
     widths = [max(len(cell) for cell in column) for column in zip(headers, *rows)]
 
     def line(cells):
@@ -117,32 +117,32 @@ def format_table(headers, rows):
 
 
 def final_lines(response):
-    """Résultat final (job FINISHED) ou motif de l'échec (job FAILED) ; rien pour les autres statuts."""
+    """Final result (FINISHED job) or failure reason (FAILED job); nothing for the other statuses."""
     if response.status == pb.STATUS_FINISHED:
-        return [f"Résultat final : {format_params(response.global_model)}"]
+        return [f"Final result: {format_params(response.global_model)}"]
     if response.status == pb.STATUS_FAILED:
-        return [f"Motif de l'échec : {response.failure_reason or 'non précisé'}"]
+        return [f"Failure reason: {response.failure_reason or 'not specified'}"]
     return []
 
 
 def format_status(response):
-    """Texte affiché par la commande status, à partir de la réponse de GetTrainingStatus."""
+    """Text displayed by the status command, from the GetTrainingStatus response."""
     if response.current_round > 0:
         round_text = f"{response.current_round} / {response.num_rounds}"
         results = (f"{response.results_received} / {len(response.participant_ids)} "
-                   f"pour le round {response.current_round}")
+                   f"for round {response.current_round}")
     else:
-        round_text = f"0 / {response.num_rounds} (job pas encore démarré)"
-        results = "aucun (job pas encore démarré)"
+        round_text = f"0 / {response.num_rounds} (job not started yet)"
+        results = "none (job not started yet)"
     participants = (format_ids(response.participant_ids) if response.participant_ids
-                    else "aucun (fixés au démarrage du job)")
+                    else "none (fixed when the job starts)")
     rows = [
-        ("Statut", status_name(response.status)),
+        ("Status", status_name(response.status)),
         ("Round", round_text),
         ("learningRate", format_number(response.learning_rate)),
         ("Participants", participants),
-        ("Résultats reçus", results),
-        ("Modèle global", format_model(response.global_model)),
+        ("Results received", results),
+        ("Global model", format_model(response.global_model)),
     ]
     width = max(len(label) for label, _ in rows)
     lines = [f"Job {response.job_id}"]
@@ -152,96 +152,96 @@ def format_status(response):
 
 
 def summary_line(response):
-    """Le statut d'un job sur une seule ligne (commande watch)."""
+    """The status of a job on a single line (watch command)."""
     status = status_name(response.status)
     if response.current_round == 0:
-        return f"Job {response.job_id} : {status}, pas encore démarré (en attente de la commande start)"
-    return (f"Job {response.job_id} : {status}, round {response.current_round}/{response.num_rounds}, "
-            f"résultats reçus {response.results_received}/{len(response.participant_ids)}, "
-            f"modèle global {format_model(response.global_model)}")
+        return f"Job {response.job_id}: {status}, not started yet (waiting for the start command)"
+    return (f"Job {response.job_id}: {status}, round {response.current_round}/{response.num_rounds}, "
+            f"results received {response.results_received}/{len(response.participant_ids)}, "
+            f"global model {format_model(response.global_model)}")
 
 
 def error_message(error, coordinator):
-    """Traduit une erreur gRPC en message compréhensible (deux lignes, sans trace Python)."""
+    """Translates a gRPC error into an understandable message (two lines, no Python traceback)."""
     code = error.code()
     if code == grpc.StatusCode.UNAVAILABLE:
-        text = (f"coordinateur injoignable à l'adresse {coordinator}. "
-                "Vérifiez qu'il est lancé et la valeur de --coordinator.")
+        text = (f"coordinator unreachable at address {coordinator}. "
+                "Check that it is running and the value of --coordinator.")
     elif code == grpc.StatusCode.DEADLINE_EXCEEDED:
-        text = f"le coordinateur ({coordinator}) n'a pas répondu dans les {RPC_TIMEOUT:g} s."
+        text = f"the coordinator ({coordinator}) did not answer within {RPC_TIMEOUT:g} s."
     else:
-        # Les autres messages viennent du coordinateur, déjà en français
-        # (ex. « Aucun job avec l'id 42. »).
-        text = error.details() or "erreur sans description."
+        # The other messages come from the coordinator
+        # (e.g. "No job with id 42.").
+        text = error.details() or "error without a description."
     explanation = ERROR_EXPLANATIONS.get(code)
-    code_text = f"code gRPC {code.name}" + (f" : {explanation}" if explanation else "")
-    return f"Erreur : {text}\n({code_text})"
+    code_text = f"gRPC code {code.name}" + (f": {explanation}" if explanation else "")
+    return f"Error: {text}\n({code_text})"
 
 
 # ---------------------------------------------------------------------------
-# Commandes : chacune reçoit le stub du coordinateur et les options lues
+# Commands: each one receives the coordinator's stub and the options read
 # ---------------------------------------------------------------------------
 
 def next_step(args, command):
-    """Commande suggérée pour l'étape suivante, avec l'adresse du coordinateur si elle a été changée."""
+    """Command suggested for the next step, with the coordinator's address if it was changed."""
     option = "" if args.coordinator == DEFAULT_COORDINATOR else f" --coordinator {args.coordinator}"
     return f"python cli/fl_cli.py {command}{option}"
 
 
 def get_status(stub, job_id):
-    """Appel du RPC GetTrainingStatus."""
+    """Call of the GetTrainingStatus RPC."""
     return stub.GetTrainingStatus(pb.GetTrainingStatusRequest(job_id=job_id), timeout=RPC_TIMEOUT)
 
 
 def cmd_register(stub, args):
-    """register --id N --name NOM → RegisterParticipant (id et nom seulement, jamais de données)."""
+    """register --id N --name NAME → RegisterParticipant (id and name only, never data)."""
     request = pb.RegisterParticipantRequest(participant_id=args.id, name=args.name)
     participant = stub.RegisterParticipant(request, timeout=RPC_TIMEOUT).participant
-    print(f"Participant inscrit : id {participant.participant_id}, nom {participant.name}.")
+    print(f"Participant registered: id {participant.participant_id}, name {participant.name}.")
     return EXIT_OK
 
 
 def cmd_list(stub, args):
-    """list → ListParticipants : tableau id / nom."""
+    """list → ListParticipants: id / name table."""
     participants = stub.ListParticipants(pb.ListParticipantsRequest(), timeout=RPC_TIMEOUT).participants
     if not participants:
-        print("Aucun participant inscrit.")
+        print("No participant registered.")
         return EXIT_OK
-    print(f"{len(participants)} participant(s) inscrit(s) :")
-    print(format_table(["id", "nom"], [[str(p.participant_id), p.name] for p in participants]))
+    print(f"{len(participants)} participant(s) registered:")
+    print(format_table(["id", "name"], [[str(p.participant_id), p.name] for p in participants]))
     return EXIT_OK
 
 
 def cmd_create_job(stub, args):
-    """create-job --rounds N [--learning-rate X] → CreateJob ; affiche le job_id."""
+    """create-job --rounds N [--learning-rate X] → CreateJob; displays the job_id."""
     request = pb.CreateJobRequest(num_rounds=args.rounds, learning_rate=args.learning_rate)
     job_id = stub.CreateJob(request, timeout=RPC_TIMEOUT).job_id
-    print(f"Job créé : job_id = {job_id} ({request.num_rounds} round(s), "
-          f"learningRate = {format_number(request.learning_rate)}, statut PENDING).")
-    print(f"Pour le démarrer : {next_step(args, f'start --job {job_id}')}")
+    print(f"Job created: job_id = {job_id} ({request.num_rounds} round(s), "
+          f"learningRate = {format_number(request.learning_rate)}, status PENDING).")
+    print(f"To start it: {next_step(args, f'start --job {job_id}')}")
     return EXIT_OK
 
 
 def cmd_start(stub, args):
-    """start --job N → StartTraining : statut et participants du job."""
+    """start --job N → StartTraining: status and participants of the job."""
     response = stub.StartTraining(pb.StartTrainingRequest(job_id=args.job), timeout=RPC_TIMEOUT)
-    print(f"Job {response.job_id} démarré : statut {status_name(response.status)}, "
-          f"{len(response.participant_ids)} participant(s) : {format_ids(response.participant_ids)}.")
-    print(f"Pour suivre le job : {next_step(args, f'watch --job {response.job_id}')}")
+    print(f"Job {response.job_id} started: status {status_name(response.status)}, "
+          f"{len(response.participant_ids)} participant(s): {format_ids(response.participant_ids)}.")
+    print(f"To follow the job: {next_step(args, f'watch --job {response.job_id}')}")
     return EXIT_OK
 
 
 def cmd_status(stub, args):
-    """status --job N → GetTrainingStatus : statut complet, résultat final ou motif de l'échec."""
+    """status --job N → GetTrainingStatus: full status, final result or failure reason."""
     print(format_status(get_status(stub, args.job)))
     return EXIT_OK
 
 
 def cmd_watch(stub, args):
-    """watch --job N → GetTrainingStatus chaque seconde, une ligne à chaque changement,
-    jusqu'à FINISHED ou FAILED."""
-    print(f"Suivi du job {args.job} : GetTrainingStatus toutes les {WATCH_INTERVAL:g} s, "
-          "une ligne à chaque changement (Ctrl+C pour arrêter).", flush=True)
+    """watch --job N → GetTrainingStatus every second, one line at each change,
+    until FINISHED or FAILED."""
+    print(f"Following job {args.job}: GetTrainingStatus every {WATCH_INTERVAL:g} s, "
+          "one line at each change (Ctrl+C to stop).", flush=True)
     last_line = None
     while True:
         response = get_status(stub, args.job)
@@ -257,75 +257,75 @@ def cmd_watch(stub, args):
 
 
 # ---------------------------------------------------------------------------
-# Options et programme principal
+# Options and main program
 # ---------------------------------------------------------------------------
 
 def int32(text):
-    """Type argparse : un entier qui tient dans un champ int32 du .proto."""
+    """argparse type: an integer that fits in an int32 field of the .proto."""
     try:
         value = int(text)
     except ValueError:
-        raise argparse.ArgumentTypeError(f"« {text} » n'est pas un nombre entier") from None
+        raise argparse.ArgumentTypeError(f"\"{text}\" is not an integer") from None
     if not INT32_MIN <= value <= INT32_MAX:
         raise argparse.ArgumentTypeError(
-            f"{value} est hors limites (entier entre {INT32_MIN} et {INT32_MAX} attendu)")
+            f"{value} is out of range (integer between {INT32_MIN} and {INT32_MAX} expected)")
     return value
 
 
 def number(text):
-    """Type argparse : un nombre (ex. 0.5)."""
+    """argparse type: a number (e.g. 0.5)."""
     try:
         return float(text)
     except ValueError:
-        raise argparse.ArgumentTypeError(f"« {text} » n'est pas un nombre") from None
+        raise argparse.ArgumentTypeError(f"\"{text}\" is not a number") from None
 
 
 def build_parser():
-    coordinator_help = f"adresse du coordinateur (défaut : {DEFAULT_COORDINATOR})"
-    # --coordinator est accepté avant ou après le nom de la commande. Après la commande, il n'a pas
-    # de valeur par défaut (SUPPRESS) : sinon, il effacerait la valeur donnée avant la commande.
+    coordinator_help = f"address of the coordinator (default: {DEFAULT_COORDINATOR})"
+    # --coordinator is accepted before or after the command name. After the command, it has no
+    # default value (SUPPRESS): otherwise, it would erase the value given before the command.
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--coordinator", default=argparse.SUPPRESS, help=coordinator_help)
 
     parser = argparse.ArgumentParser(
         prog="fl_cli.py",
-        description="Management Client : client gRPC du coordinateur, pour piloter l'apprentissage "
-                    "fédéré. Une commande = un appel RPC.")
+        description="Management Client: gRPC client of the coordinator, to drive federated "
+                    "learning. One command = one RPC call.")
     parser.add_argument("--coordinator", default=DEFAULT_COORDINATOR, help=coordinator_help)
-    commands = parser.add_subparsers(dest="command", required=True, metavar="commande",
-                                     title="commandes")
+    commands = parser.add_subparsers(dest="command", required=True, metavar="command",
+                                     title="commands")
 
     register = commands.add_parser("register", parents=[common],
-                                   help="inscrire un participant (RegisterParticipant)")
+                                   help="register a participant (RegisterParticipant)")
     register.add_argument("--id", type=int32, required=True,
-                          help="identifiant du participant (le même que l'option --id du participant)")
-    register.add_argument("--name", required=True, help="nom du participant, ex. A")
+                          help="identifier of the participant (the same as the participant's --id option)")
+    register.add_argument("--name", required=True, help="name of the participant, e.g. A")
     register.set_defaults(handler=cmd_register)
 
     listing = commands.add_parser("list", parents=[common],
-                                  help="lister les participants inscrits (ListParticipants)")
+                                  help="list the registered participants (ListParticipants)")
     listing.set_defaults(handler=cmd_list)
 
     create = commands.add_parser("create-job", parents=[common],
-                                 help="créer un job, qui reste PENDING jusqu'à start (CreateJob)")
-    create.add_argument("--rounds", type=int32, required=True, help="nombre de rounds (au moins 1)")
+                                 help="create a job, which stays PENDING until start (CreateJob)")
+    create.add_argument("--rounds", type=int32, required=True, help="number of rounds (at least 1)")
     create.add_argument("--learning-rate", type=number, default=DEFAULT_LEARNING_RATE,
-                        help=f"taux d'apprentissage, strictement positif (défaut : {DEFAULT_LEARNING_RATE})")
+                        help=f"learning rate, strictly positive (default: {DEFAULT_LEARNING_RATE})")
     create.set_defaults(handler=cmd_create_job)
 
-    start = commands.add_parser("start", parents=[common], help="démarrer un job (StartTraining)")
-    start.add_argument("--job", type=int32, required=True, help="identifiant du job (donné par create-job)")
+    start = commands.add_parser("start", parents=[common], help="start a job (StartTraining)")
+    start.add_argument("--job", type=int32, required=True, help="identifier of the job (given by create-job)")
     start.set_defaults(handler=cmd_start)
 
     status = commands.add_parser("status", parents=[common],
-                                 help="statut et résultat d'un job (GetTrainingStatus)")
-    status.add_argument("--job", type=int32, required=True, help="identifiant du job")
+                                 help="status and result of a job (GetTrainingStatus)")
+    status.add_argument("--job", type=int32, required=True, help="identifier of the job")
     status.set_defaults(handler=cmd_status)
 
     watch = commands.add_parser("watch", parents=[common],
-                                help="suivre un job chaque seconde jusqu'à FINISHED ou FAILED "
-                                     "(GetTrainingStatus répété)")
-    watch.add_argument("--job", type=int32, required=True, help="identifiant du job")
+                                help="follow a job every second until FINISHED or FAILED "
+                                     "(repeated GetTrainingStatus)")
+    watch.add_argument("--job", type=int32, required=True, help="identifier of the job")
     watch.set_defaults(handler=cmd_watch)
     return parser
 
@@ -335,9 +335,9 @@ def parse_args(argv=None):
 
 
 def main(argv=None, stub=None):
-    """Lit les options, exécute la commande et renvoie le code de sortie.
+    """Reads the options, runs the command and returns the exit code.
 
-    stub : faux stub du coordinateur, pour les tests ; sinon, un vrai canal gRPC vers --coordinator.
+    stub: fake stub of the coordinator, for the tests; otherwise, a real gRPC channel to --coordinator.
     """
     args = parse_args(argv)
     channel = None
@@ -350,7 +350,7 @@ def main(argv=None, stub=None):
         print(error_message(error, args.coordinator), file=sys.stderr)
         return EXIT_RPC_ERROR
     except KeyboardInterrupt:
-        print("Interrompu (Ctrl+C).", file=sys.stderr)
+        print("Interrupted (Ctrl+C).", file=sys.stderr)
         return EXIT_INTERRUPTED
     finally:
         if channel is not None:

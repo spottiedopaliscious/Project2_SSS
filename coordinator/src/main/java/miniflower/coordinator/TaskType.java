@@ -1,14 +1,14 @@
 package miniflower.coordinator;
 
 /**
- * Types de tâche qu'un participant peut recevoir.
+ * Types of task a participant can receive.
  */
 public enum TaskType {
-    /** Entraîner le modèle localement et renvoyer le résultat. */
+    /** Train the model locally and send back the result. */
     TRAIN,
     /**
-     * Arrêter le participant. Gardé pour rester fidèle au diagramme ; le coordinateur distribué
-     * n'en envoie pas (un processus participant s'arrête avec Ctrl+C).
+     * Stop the participant. Kept to stay faithful to the diagram; the distributed coordinator
+     * never sends it (a participant process is stopped with Ctrl+C).
      */
     STOP
 }

@@ -1,14 +1,14 @@
-# Fonctions communes à demo.sh, integration_test.sh et test_all.sh.
-# Ce fichier n'est pas un programme : chaque script le charge avec « source ».
+# Functions shared by demo.sh, integration_test.sh and test_all.sh.
+# This file is not a program: each script loads it with "source".
 #
-# Compatible avec le bash 3.2 de macOS et avec Linux : pas de tableaux associatifs,
-# pas de « wait -n », pas de « ${var,,} », pas de commandes timeout ni setsid.
+# Compatible with the bash 3.2 of macOS and with Linux: no associative arrays,
+# no "wait -n", no "${var,,}", no timeout or setsid commands.
 #
-# En le chargeant, un script :
-#   - se place à la racine du dépôt (les chemins sont ensuite relatifs à cette racine) ;
-#   - installe l'arrêt automatique des processus qu'il lance (à la fin et sur Ctrl+C).
+# When it loads this file, a script:
+#   - moves to the root of the repository (the paths are then relative to this root);
+#   - sets up the automatic stop of the processes it starts (at the end and on Ctrl+C).
 
-# Racine du dépôt : le dossier parent de scripts/, quel que soit le dossier courant.
+# Root of the repository: the parent folder of scripts/, whatever the current folder.
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 1
 
@@ -18,8 +18,8 @@ ADDR="localhost:$PORT"
 PY=".venv/bin/python"
 JAR="coordinator/target/coordinator.jar"
 
-# Processus lancés par le script : trois tableaux indexés, lus en parallèle
-# (PID, signal d'arrêt, nom affiché).
+# Processes started by the script: three indexed arrays, read in parallel
+# (PID, stop signal, displayed name).
 STARTED_PIDS=()
 STARTED_SIGNALS=()
 STARTED_NAMES=()
@@ -29,71 +29,71 @@ CLEANUP_DONE=0
 # Options
 # ---------------------------------------------------------------------------
 
-# set_port VALEUR : vérifie le numéro de port (1 à 65535) et met à jour PORT et ADDR.
+# set_port VALUE: checks the port number (1 to 65535) and updates PORT and ADDR.
 set_port() {
     case "$1" in
-        '' | *[!0-9]*) usage_error "port invalide : « $1 » (entier entre 1 et 65535 attendu)" ;;
+        '' | *[!0-9]*) usage_error "invalid port: \"$1\" (integer between 1 and 65535 expected)" ;;
     esac
     if [ "${#1}" -gt 5 ] || [ "$1" -lt 1 ] || [ "$1" -gt 65535 ]; then
-        usage_error "port invalide : « $1 » (entier entre 1 et 65535 attendu)"
+        usage_error "invalid port: \"$1\" (integer between 1 and 65535 expected)"
     fi
     PORT="$1"
     ADDR="localhost:$PORT"
 }
 
-# usage_error MESSAGE : option invalide → message, aide du script (fonction usage), code 2.
+# usage_error MESSAGE: invalid option → message, help of the script (usage function), code 2.
 usage_error() {
-    echo "Erreur : $1" >&2
+    echo "Error: $1" >&2
     usage >&2
     exit 2
 }
 
 # ---------------------------------------------------------------------------
-# Vérifications avant de lancer quoi que ce soit
+# Checks before starting anything
 # ---------------------------------------------------------------------------
 
-# check_prerequisites : jar du coordinateur, venv et code Python généré ; sinon, renvoie vers setup.sh.
+# check_prerequisites: coordinator jar, venv and generated Python code; otherwise, points to setup.sh.
 check_prerequisites() {
     local missing=""
-    command -v java > /dev/null 2>&1 || missing="${missing}  - la commande java
+    command -v java > /dev/null 2>&1 || missing="${missing}  - the java command
 "
-    [ -f "$JAR" ] || missing="${missing}  - $JAR (le coordinateur compilé)
+    [ -f "$JAR" ] || missing="${missing}  - $JAR (the compiled coordinator)
 "
-    [ -x "$PY" ] || missing="${missing}  - .venv (l'environnement Python du projet)
+    [ -x "$PY" ] || missing="${missing}  - .venv (the project's Python environment)
 "
     if [ ! -f generated/federated_pb2.py ] || [ ! -f generated/federated_pb2_grpc.py ]; then
-        missing="${missing}  - generated/ (le code gRPC Python)
+        missing="${missing}  - generated/ (the Python gRPC code)
 "
     fi
     if [ -n "$missing" ]; then
-        printf 'Erreur : il manque :\n%s' "$missing" >&2
-        echo "Lancez d'abord : scripts/setup.sh" >&2
+        printf 'Error: missing:\n%s' "$missing" >&2
+        echo "Run first: scripts/setup.sh" >&2
         exit 1
     fi
-    # Simple avertissement : un jar ou un code généré plus ancien que les sources.
+    # Simple warning: a jar or generated code older than the sources.
     if [ -n "$(find coordinator/src/main proto \( -name '*.java' -o -name '*.proto' \) -newer "$JAR" 2>/dev/null)" ]; then
-        echo "Attention : $JAR est plus ancien que le code du coordinateur ; relancez scripts/setup.sh pour le reconstruire." >&2
+        echo "Warning: $JAR is older than the coordinator's code or than proto/federated.proto; run scripts/setup.sh again to rebuild it." >&2
     fi
     if [ -n "$(find proto -name '*.proto' -newer generated/federated_pb2.py 2>/dev/null)" ]; then
-        echo "Attention : generated/ est plus ancien que proto/federated.proto ; relancez scripts/setup.sh." >&2
+        echo "Warning: generated/ is older than proto/federated.proto; run scripts/setup.sh again." >&2
     fi
 }
 
-# port_in_use PORT : code 0 si le port est déjà pris (un serveur y répond, ou il ne peut pas être réservé).
+# port_in_use PORT: code 0 if the port is already taken (a server answers on it, or it cannot be reserved).
 port_in_use() {
     "$PY" - "$1" <<'EOF'
 import socket
 import sys
 
 port = int(sys.argv[1])
-# Un serveur répond-il déjà sur ce port (IPv4 ou IPv6) ?
+# Does a server already answer on this port (IPv4 or IPv6)?
 try:
     socket.create_connection(("localhost", port), timeout=1).close()
     sys.exit(0)
 except OSError:
     pass
-# Le port peut-il être réservé ? Avec SO_REUSEADDR, comme le serveur gRPC : une ancienne
-# connexion qui se termine (TIME_WAIT) ne compte pas comme « occupé ».
+# Can the port be reserved? With SO_REUSEADDR, like the gRPC server: an old
+# connection that is closing (TIME_WAIT) does not count as "taken".
 sock = socket.socket()
 sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 try:
@@ -106,29 +106,29 @@ sys.exit(1)
 EOF
 }
 
-# check_port_free : s'arrête (code 1), sans rien lancer, si le port est déjà utilisé.
+# check_port_free: stops (code 1), without starting anything, if the port is already in use.
 check_port_free() {
     if port_in_use "$PORT"; then
-        echo "Erreur : le port $PORT est déjà utilisé (peut-être par un coordinateur déjà lancé)." >&2
-        echo "Le script s'arrête sans rien lancer : il n'utilise jamais un coordinateur qu'il n'a pas lancé lui-même." >&2
-        echo "Voir qui l'utilise : lsof -nP -iTCP:$PORT -sTCP:LISTEN" >&2
-        echo "Ou choisir un autre port, par exemple : --port $((PORT < 65535 ? PORT + 1 : PORT - 1))" >&2
+        echo "Error: port $PORT is already in use (maybe by a coordinator that is already running)." >&2
+        echo "The script stops without starting anything: it never uses a coordinator it did not start itself." >&2
+        echo "See who uses it: lsof -nP -iTCP:$PORT -sTCP:LISTEN" >&2
+        echo "Or choose another port, for example: --port $((PORT < 65535 ? PORT + 1 : PORT - 1))" >&2
         exit 1
     fi
 }
 
-# make_log_dir NOM : crée un dossier temporaire pour les logs et affiche son chemin.
+# make_log_dir NAME: creates a temporary folder for the logs and displays its path.
 make_log_dir() {
     local base="${TMPDIR:-/tmp}"
     mktemp -d "${base%/}/miniflower-$1.XXXXXX"
 }
 
 # ---------------------------------------------------------------------------
-# Lancement et arrêt des processus
+# Starting and stopping the processes
 # ---------------------------------------------------------------------------
 
-# start_process NOM SIGNAL FICHIER_LOG COMMANDE... : lance la commande en arrière-plan,
-# avec ses sorties dans le fichier de log. Le PID est dans LAST_PID, son numéro dans LAST_INDEX.
+# start_process NAME SIGNAL LOG_FILE COMMAND...: starts the command in the background,
+# with its output in the log file. The PID is in LAST_PID, its number in LAST_INDEX.
 start_process() {
     local name="$1" signal="$2" log="$3"
     shift 3
@@ -140,15 +140,15 @@ start_process() {
     STARTED_NAMES+=("$name")
 }
 
-# stop_process NUMERO [DECALAGE] : arrête un processus lancé par start_process avec son signal
-# (INT pour un participant, TERM pour le coordinateur), puis kill -KILL après 5 s.
-# DECALAGE : début des lignes affichées (deux espaces par défaut).
+# stop_process NUMBER [INDENT]: stops a process started by start_process with its signal
+# (INT for a participant, TERM for the coordinator), then kill -KILL after 5 s.
+# INDENT: start of the displayed lines (two spaces by default).
 stop_process() {
     local pid="${STARTED_PIDS[$1]}" signal="${STARTED_SIGNALS[$1]}" name="${STARTED_NAMES[$1]}" i
     local prefix="${2:-  }"
     if ! kill -0 "$pid" 2>/dev/null; then
         wait "$pid" 2>/dev/null
-        echo "$prefix$name (PID $pid) : déjà arrêté."
+        echo "$prefix$name (PID $pid): already stopped."
         return 0
     fi
     kill "-$signal" "$pid" 2>/dev/null
@@ -158,23 +158,23 @@ stop_process() {
     done
     if kill -0 "$pid" 2>/dev/null; then
         kill -KILL "$pid" 2>/dev/null
-        echo "$prefix$name (PID $pid) : toujours là après 5 s, arrêt forcé (kill -KILL)."
+        echo "$prefix$name (PID $pid): still there after 5 s, forced stop (kill -KILL)."
     else
-        echo "$prefix$name (PID $pid) : arrêté (kill -$signal)."
+        echo "$prefix$name (PID $pid): stopped (kill -$signal)."
     fi
     wait "$pid" 2>/dev/null
     return 0
 }
 
-# stop_all : arrête tous les processus lancés par ce script, et seulement ceux-là,
-# dans l'ordre inverse du lancement (participants d'abord, coordinateur en dernier).
+# stop_all: stops all the processes started by this script, and only those,
+# in the reverse order of their start (participants first, coordinator last).
 stop_all() {
     local i n=${#STARTED_PIDS[@]}
     [ "$CLEANUP_DONE" = 1 ] && return 0
     CLEANUP_DONE=1
     [ "$n" -eq 0 ] && return 0
     echo
-    echo "Arrêt des processus lancés par ce script :"
+    echo "Stopping the processes started by this script:"
     for ((i = n - 1; i >= 0; i--)); do
         stop_process "$i"
     done
@@ -182,7 +182,7 @@ stop_all() {
 
 on_interrupt() {
     echo
-    echo "Interruption (Ctrl+C)."
+    echo "Interrupted (Ctrl+C)."
     exit 130
 }
 
@@ -191,10 +191,10 @@ trap on_interrupt INT
 trap 'exit 143' TERM
 
 # ---------------------------------------------------------------------------
-# Attentes (toutes avec une limite)
+# Waits (all with a limit)
 # ---------------------------------------------------------------------------
 
-# wait_for_text FICHIER TEXTE SECONDES : attend qu'une ligne du fichier contienne TEXTE.
+# wait_for_text FILE TEXT SECONDS: waits until a line of the file contains TEXT.
 wait_for_text() {
     local file="$1" text="$2" tries=$(($3 * 5)) i
     for ((i = 0; i < tries; i++)); do
@@ -204,14 +204,14 @@ wait_for_text() {
     return 1
 }
 
-# wait_coordinator PID FICHIER_LOG SECONDES : attend que le coordinateur lancé par ce script
-# réponde à « cli list ». Codes : 0 prêt, 1 délai dépassé, 2 processus arrêté.
+# wait_coordinator PID LOG_FILE SECONDS: waits until the coordinator started by this script
+# answers "cli list". Codes: 0 ready, 1 delay exceeded, 2 process stopped.
 wait_coordinator() {
     local pid="$1" log="$2" deadline=$((SECONDS + $3))
     while [ "$SECONDS" -lt "$deadline" ]; do
         kill -0 "$pid" 2>/dev/null || return 2
         if "$PY" cli/fl_cli.py --coordinator "$ADDR" list > /dev/null 2>&1 \
-            && grep -qF "en écoute sur le port $PORT" "$log"; then
+            && grep -qF "listening on port $PORT" "$log"; then
             return 0
         fi
         sleep 0.5
@@ -220,16 +220,16 @@ wait_coordinator() {
 }
 
 # ---------------------------------------------------------------------------
-# Affichage
+# Display
 # ---------------------------------------------------------------------------
 
-# show_lines FICHIER MOTIF : affiche, décalées, les lignes du fichier qui correspondent au motif (grep -E).
+# show_lines FILE PATTERN: displays, indented, the lines of the file that match the pattern (grep -E).
 show_lines() {
     local lines
     lines="$(grep -E -- "$2" "$1" 2>/dev/null)"
     if [ -n "$lines" ]; then
         printf '%s\n' "$lines" | sed 's/^/    /'
     else
-        echo "    (aucune ligne trouvée dans $1)"
+        echo "    (no line found in $1)"
     fi
 }

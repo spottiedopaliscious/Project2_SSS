@@ -20,7 +20,7 @@ class ProtoConverterTest {
     private static final float DELTA = 1e-6f;
 
     @Test
-    @DisplayName("Model ↔ FederatedProto.Model : aller-retour sans perte, noms w0, w1 conservés")
+    @DisplayName("Model ↔ FederatedProto.Model: lossless round trip, names w0, w1 kept")
     void modelRoundTrip() {
         Model model = Model.fromArray(new float[]{1.5f, -2f});
         FederatedProto.Model message = ProtoConverter.toProto(model);
@@ -35,14 +35,14 @@ class ProtoConverterTest {
     }
 
     @Test
-    @DisplayName("Un message Model sans paramètre est refusé")
+    @DisplayName("A Model message without a parameter is refused")
     void emptyModelRefused() {
         assertThrows(IllegalArgumentException.class,
                 () -> ProtoConverter.fromProto(FederatedProto.Model.getDefaultInstance()));
     }
 
     @Test
-    @DisplayName("Status ↔ FederatedProto.Status : toutes les valeurs, et STATUS_UNSPECIFIED refusé")
+    @DisplayName("Status ↔ FederatedProto.Status: all the values, and STATUS_UNSPECIFIED refused")
     void statusBothWays() {
         for (Status status : Status.values()) {
             assertEquals(status, ProtoConverter.fromProto(ProtoConverter.toProto(status)));
@@ -53,7 +53,7 @@ class ProtoConverterTest {
     }
 
     @Test
-    @DisplayName("TaskType ↔ FederatedProto.TaskType : toutes les valeurs, et TASK_TYPE_UNSPECIFIED refusé")
+    @DisplayName("TaskType ↔ FederatedProto.TaskType: all the values, and TASK_TYPE_UNSPECIFIED refused")
     void taskTypeBothWays() {
         for (TaskType type : TaskType.values()) {
             assertEquals(type, ProtoConverter.fromProto(ProtoConverter.toProto(type)));
@@ -64,7 +64,7 @@ class ProtoConverterTest {
     }
 
     @Test
-    @DisplayName("TrainingTask, état de GetTrainingTask et participant : conversion vers les messages")
+    @DisplayName("TrainingTask, GetTrainingTask state and participant: conversion to the messages")
     void responsesToProto() {
         TrainingTask task = new TrainingTask(5, 2, TaskType.TRAIN, 1, 3, new float[]{12.5f}, 0.5f);
         FederatedProto.TrainingTask message = ProtoConverter.toProto(task);

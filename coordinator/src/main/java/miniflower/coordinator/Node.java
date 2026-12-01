@@ -5,26 +5,26 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 
 /**
- * Représentant, dans le coordinateur, d'un participant distant (un processus séparé).
+ * Representative, inside the coordinator, of a remote participant (a separate process).
  *
- * <p>Il garde seulement l'identifiant, le nom et la file des tâches qui attendent ce participant :
- * sa « boîte aux lettres » (décision D2). Le vrai participant, avec ses données locales,
- * son entraînement ({@code train}) et l'envoi de ses résultats ({@code sendResult}), tourne dans
- * son propre processus : le coordinateur ne connaît jamais ses données.</p>
+ * <p>It only keeps the identifier, the name and the queue of the tasks waiting for this participant:
+ * its "mailbox" (decision D2). The real participant, with its local data,
+ * its training ({@code train}) and the sending of its results ({@code sendResult}), runs in
+ * its own process: the coordinator never knows its data.</p>
  *
- * <p>Pas de thread : le participant vient lui-même chercher ses tâches avec le RPC
- * {@code GetTrainingTask}, qui appelle {@link #pollTask()}.</p>
+ * <p>No thread: the participant fetches its tasks itself with the
+ * {@code GetTrainingTask} RPC, which calls {@link #pollTask()}.</p>
  */
 public class Node {
 
     private final int nodeId;
     private final String name;
-    /** Tâches déposées par {@code dispatchTaskToNode}, retirées par {@code GetTrainingTask}. */
+    /** Tasks put by {@code dispatchTaskToNode}, taken out by {@code GetTrainingTask}. */
     private final BlockingQueue<TrainingTask> taskQueue = new LinkedBlockingQueue<>();
 
     public Node(int nodeId, String name) {
         if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException("Le nom du participant est obligatoire.");
+            throw new IllegalArgumentException("The participant's name is required.");
         }
         this.nodeId = nodeId;
         this.name = name.strip();
@@ -34,20 +34,20 @@ public class Node {
         return nodeId;
     }
 
-    /** Nom du participant (affichage). */
+    /** Name of the participant (for display). */
     public String getName() {
         return name;
     }
 
-    /** Dépose une tâche dans la file du participant. Réservée au coordinateur ({@code dispatchTaskToNode}). */
+    /** Puts a task in the participant's queue. Reserved for the coordinator ({@code dispatchTaskToNode}). */
     void receiveTask(TrainingTask task) {
         taskQueue.add(Objects.requireNonNull(task, "task"));
     }
 
     /**
-     * Retire la prochaine tâche de la file, sans attendre. Réservée au coordinateur ({@code getTrainingTask}).
+     * Takes the next task out of the queue, without waiting. Reserved for the coordinator ({@code getTrainingTask}).
      *
-     * @return la tâche, ou {@code null} si la file est vide
+     * @return the task, or {@code null} if the queue is empty
      */
     TrainingTask pollTask() {
         return taskQueue.poll();
