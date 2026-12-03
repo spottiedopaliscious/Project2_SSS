@@ -12,8 +12,8 @@ public class Participant {
         String id = args[0];
         double value = Double.parseDouble(args[1]); // fixed "local data"
 
-        var channel = ManagedChannelBuilder.forAddress("localhost", 50051).usePlaintext().build();#which port to listen to
-        var stub = CoordinatorServiceGrpc.newBlockingStub(channel);#create client stub
+        var channel = ManagedChannelBuilder.forAddress("localhost", 50051).usePlaintext().build();//which port to listen to
+        var stub = CoordinatorServiceGrpc.newBlockingStub(channel);//create client stub
         var request = ConnectParticipantRequest.newBuilder().setParticipantId(id).build();
 
         while (true) {
