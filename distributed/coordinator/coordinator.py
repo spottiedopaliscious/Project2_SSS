@@ -132,7 +132,7 @@ def main() -> None:
     if not 0 <= args.port <= 65535:
         parser.error("port must be between 0 and 65535")
     try:
-        asyncio.run(serve(os.environ.get("FL_BIND_ADDRESS", "127.0.0.1"), args.port))
+        asyncio.run(serve(os.environ.get("FL_BIND_ADDRESS", "0.0.0.0"), args.port))
     except KeyboardInterrupt:
         pass
 

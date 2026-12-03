@@ -105,6 +105,10 @@
 
                         <configuration>
                             <transformers>
+                                <!-- Preserve gRPC ServiceLoader registrations -->
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+
+                                <!-- Executable JAR entry point -->
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                                     <mainClass>org.example.federatedlearning.v1.Participant</mainClass>
                                 </transformer>
