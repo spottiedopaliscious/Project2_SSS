@@ -1,8 +1,5 @@
-"""Management CLI for the Java federated learning coordinator."""
-
 import argparse
 import sys
-
 import grpc
 
 import federated_learning_pb2 as messages

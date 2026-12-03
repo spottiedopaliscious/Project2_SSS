@@ -1,6 +1,6 @@
 # Stage 4 — Distributed architecture
 
-**Status** · Implemented in Stage 6 using the user-supplied [reference diagram](../../distributed/distibuted_arch.jpeg) and selected languages. [Build and run instructions](../implementation/distributed.md). The [assignment](../../assignement/Project%20-%20Design%20and%20Implementation%20of%20a%20Minimal%20Federated%20Learning%20Framework%20Using%20gRPC.pdf) requires independent processes, gRPC communication, and at least two languages. The [monolith](monolith.md) provides the behavioral and numerical baseline.
+The distributed implementation uses a Python coordinator, a Java participant A, a Python participant B, and a Python management CLI. The [assignment](../rpc_lectures/project_assignement.pdf) requires independent processes, gRPC communication, and at least two languages. The [monolith](monolith.md) provides the behavioral and numerical baseline. [Build and run instructions](../../README.md#run-the-distributed-version-wsl--docker-compose)
 
 ## Process boundaries and responsibilities
 
@@ -10,7 +10,7 @@ flowchart LR
     subgraph Management["Python management process"]
         CLI["Management CLI"]
     end
-    subgraph Coordination["Java coordinator process"]
+    subgraph Coordination["Python coordinator process"]
         Service["CoordinatorService gRPC endpoint"]
         Streams["One active task stream per participant"]
         State["Registry, jobs, tasks, results and aggregation strategy"]
@@ -18,7 +18,7 @@ flowchart LR
         Service -->|"Opens and manages streams"| Streams
         State -->|"Pending tasks ready for dispatch"| Streams
     end
-    subgraph ParticipantA["Python participant A process"]
+    subgraph ParticipantA["Java participant A process"]
         WorkerA["Local trainer A"]
         DataA["Local samples A"]
         WorkerA -->|"Local read"| DataA
@@ -36,19 +36,19 @@ flowchart LR
     Streams -.->|"Streamed TrainingTask"| WorkerB
 ```
 
-Solid arrows between processes show which client initiates calls. Dotted arrows show task messages delivered by the coordinator over open streams. The diagram shows one coordinator endpoint, illustrated on port `50051` in the reference. Both participants are Python processes per the user's explicit language choice.
+Solid arrows between processes show which client initiates calls. Dotted arrows show task messages delivered by the coordinator over open streams. Both participants and the CLI connect to the coordinator on port `50051`.
 
 | Component | State it owns | Responsibility moved from the monolith |
 |---|---|---|
-| Java Coordinator Service | Registry, active streams, experiment configuration, selected participant IDs, pending work, accepted contributions, global result. | Own the experiment lifecycle, dispatch tasks, validate submissions, and aggregate. Only the coordinator serves inbound gRPC calls. |
-| Python Participant Service | Configured identity, private local samples, local training state, and a result awaiting acknowledgment. | Open a task stream, compute locally when a task arrives, and submit the result automatically. |
+| Python Coordinator Service | Registry, active streams, experiment configuration, selected participant IDs, pending work, accepted contributions, global result. | Own the experiment lifecycle, dispatch tasks, validate submissions, and aggregate. Only the coordinator serves inbound gRPC calls. |
+| Java and Python participants | Configured identity, local samples, local training state, and a result awaiting acknowledgment. | Open a task stream, compute locally when a task arrives, and submit the result automatically. |
 | Python Management Client | Operator input and status display. | Register participant IDs, list registrations and stream availability, create and start jobs separately, and query results. |
 
-The diagram's coordinator reuses responsibilities and behavior from the Python monolith. The Java coordinator will implement those rules in Java. Neither existing Python monolith contains the `listOfNodes` and lock structure depicted in the reference. The coordinator's synchronized access to job and stream state is a distributed implementation concern. Shared Protocol Buffers definitions will generate Java and Python bindings. [gRPC service definitions and generated code](https://grpc.io/docs/what-is-grpc/introduction/#working-with-protocol-buffers)
+The coordinator uses one AsyncIO event loop. Each job update runs without yielding, so simultaneous results cannot advance the same round twice. An open task stream waits on its own queue and yields to the event loop while idle. The shared Protocol Buffers definitions generate Java client bindings and Python client and server bindings. [gRPC service definitions and generated code](https://grpc.io/docs/what-is-grpc/introduction/#working-with-protocol-buffers)
 
 ## Proposed communication pattern
 
-The reference diagram uses **server streaming for tasks and separate unary calls for results**. A Python participant initiates `ConnectParticipant` using its configured ID. The Java coordinator keeps a response stream open and pushes tasks to that participant after Start. A participant submits its contribution using a separate `SubmitTrainingResult` call. The management commands shown in the reference are unary request–reply interactions.
+The implementation uses **server streaming for tasks and separate unary calls for results**. Each participant initiates `ConnectParticipant` using its configured ID. The Python coordinator keeps a response stream open and pushes tasks to that participant after Start. A participant submits its contribution using a separate `SubmitTrainingResult` call. The management commands are unary request–reply interactions.
 
 | Caller | Proposed operation from diagram | Purpose |
 |---|---|---|
@@ -70,8 +70,8 @@ The course basis is [ch4 rpc.pdf](../../rpc_lectures/ch4%20rpc.pdf), §4.1.2, pr
 sequenceDiagram
     actor U as Operator
     participant M as Python CLI
-    participant C as Java Coordinator
-    participant A as Python Participant A
+    participant C as Python Coordinator
+    participant A as Java Participant A
     participant B as Python Participant B
 
     Note over C,B: Coordinator and both workers started independently
@@ -119,7 +119,7 @@ The diagram illustrates a one-round job, where the first round also completes th
 ```mermaid
 sequenceDiagram
     participant P as Python Participant
-    participant C as Java Coordinator
+    participant C as Python Coordinator
     P->>C: ConnectParticipant
     C-->>P: Push task for the pending job
     Note over P,C: Task stream closes before a result is accepted
@@ -149,9 +149,9 @@ An RPC deadline affects the caller's wait. The coordinator may already have acce
 |---|---|---|
 | Coupling | Objects and methods share types and an address space. | Components depend on a shared wire contract and agreed operation semantics. |
 | Communication | The management session advances participants with local calls. | The coordinator pushes work over open gRPC streams. Participants train independently and submit with unary calls. |
-| State ownership | Roles are modeled as objects in one process. | Java owns authoritative job state. The Python participants own local samples. The CLI displays coordinator state. |
+| State ownership | Roles are modeled as objects in one process. | The Python coordinator owns authoritative job state. The Java and Python workers own their local samples. The CLI displays coordinator state. |
 | Failure modes | Sequential local execution and validation. | Stream closure, delayed replies, duplicated submissions, concurrent arrival, and coordinator unavailability. |
-| Deployment | One process and one run command. | Independently start the Java coordinator, two Python workers, and the Python CLI. The [Compose launch path](../implementation/containers.md) runs each role in a separate container. |
+| Deployment | One process and one run command. | Independently start the Python coordinator, Java worker A, Python worker B, and the Python CLI. [Compose](../../compose.yaml) runs each role in a separate container. |
 
 The demo maintains two open streams and sends two tasks and two submissions for one successful round. In general, $p$ connected participants require up to $p$ active streams. Work dispatch and aggregation depend on the coordinator. These are design estimates.
 

@@ -1,6 +1,7 @@
 __pycache__/
 /.venv/
 /distributed/coordinator/target/
+/distributed/participants/java/target/
 **/federated_learning_pb2*.py
 *.aux
 *.log

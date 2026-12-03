@@ -5,7 +5,7 @@ package federated_learning.v1;
 option java_package = "org.example.federatedlearning.v1";
 option java_multiple_files = true;
 
-// The Java coordinator serves this contract for the Python management client and workers.
+// The coordinator serves this contract for the management client and workers.
 service CoordinatorService {
   rpc RegisterParticipant(RegisterParticipantRequest) returns (ParticipantInfo);
   rpc ListParticipants(ListParticipantsRequest) returns (ListParticipantsResponse);

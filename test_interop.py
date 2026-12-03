@@ -1,4 +1,4 @@
-## checks against the actual java coordinator and generated python client
+"""Exercise the Python coordinator through real gRPC calls and both worker binaries."""
 
 import os
 from pathlib import Path
@@ -14,19 +14,20 @@ import grpc
 
 import federated_learning_pb2 as messages
 from federated_learning_pb2_grpc import CoordinatorServiceStub
-from participant import result_for
+from distributed.participants.participant import result_for
 
 
-CLIENT_DIR = Path(__file__).resolve().parent
-COORDINATOR_JAR = CLIENT_DIR.parent / "coordinator" / "target" / "coordinator.jar"
+ROOT = Path(__file__).resolve().parent
+DISTRIBUTED = ROOT / "distributed"
+PARTICIPANT_JAR = DISTRIBUTED / "participants" / "java" / "target" / "participant.jar"
 HIDE_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 class InteropTests(unittest.TestCase):
     def setUp(self) -> None:
-        java = os.environ.get("FL_TEST_JAVA", "java")
         process = subprocess.Popen(
-            [java, "-jar", str(COORDINATOR_JAR), "0"],
+            [sys.executable, "-B", str(DISTRIBUTED / "coordinator" / "coordinator.py"), "0"],
+            env={**os.environ, "FL_BIND_ADDRESS": "127.0.0.1"},
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -73,7 +74,7 @@ class InteropTests(unittest.TestCase):
 
     def management(self, *args: str) -> str:
         run = subprocess.run(
-            [sys.executable, "-B", str(CLIENT_DIR / "cli.py"), "--address", self.address, *args],
+            [sys.executable, "-B", str(DISTRIBUTED / "client" / "cli.py"), "--address", self.address, *args],
             capture_output=True,
             text=True,
             timeout=10,
@@ -119,10 +120,17 @@ class InteropTests(unittest.TestCase):
         return self.stub.StartTraining(messages.StartTrainingRequest(job_id=job_id), timeout=3)
 
     def test_worker_and_management_processes(self) -> None:
-        for participant_id, samples in (("A", ("8", "12")), ("B", ("28", "32"))):
+        java = os.environ.get("FL_TEST_JAVA", "java")
+        jar = os.environ.get("FL_TEST_PARTICIPANT_JAR", str(PARTICIPANT_JAR))
+        python_worker = DISTRIBUTED / "participants" / "participant.py"
+        commands = (
+            [java, "-jar", jar, "--address", self.address, "--id", "A", "--samples", "8", "12"],
+            [sys.executable, "-B", str(python_worker), "--address", self.address,
+             "--id", "B", "--samples", "28", "32"],
+        )
+        for command in commands:
             worker = subprocess.Popen(
-                [sys.executable, "-B", str(CLIENT_DIR / "participant.py"), "--address", self.address,
-                 "--id", participant_id, "--samples", *samples],
+                command,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 creationflags=HIDE_WINDOW,
@@ -144,6 +152,22 @@ class InteropTests(unittest.TestCase):
         status = self.management("status", job_id)
         self.assertIn("Contributions: 2/2", status)
         self.assertIn("Global parameter: 20", status)
+
+    def test_new_stream_replaces_old_stream_without_losing_pending_work(self) -> None:
+        for participant_id in ("A", "B"):
+            self.register(participant_id)
+        old_stream = self.open_stream("A")
+        self.wait_for(lambda: self.connected_ids() == {"A"}, "Original stream never opened.")
+        job_id = self.create(messages.AGGREGATION_STRATEGY_MEAN).job_id
+        self.start(job_id)
+        pending = next(old_stream)
+
+        new_stream = self.open_stream("A")
+        self.assertEqual(next(new_stream), pending)
+        with self.assertRaises(grpc.RpcError) as replaced:
+            next(old_stream)
+        self.assertEqual(replaced.exception.code(), grpc.StatusCode.ABORTED)
+        self.assertEqual(self.connected_ids(), {"A"})
 
     def test_two_rounds_with_all_strategies(self) -> None:
         local_means = {"A": 10, "B": 20, "C": 60}
@@ -179,6 +203,22 @@ class InteropTests(unittest.TestCase):
                     self.assertEqual(status.global_parameter, aggregate)
                     expected_state = messages.JOB_STATE_RUNNING if round_number == 1 else messages.JOB_STATE_COMPLETED
                     self.assertEqual(status.state, expected_state)
+
+    def test_fractional_mean_preserves_decimal_aggregation(self) -> None:
+        streams = {}
+        for participant_id in ("A", "B"):
+            self.register(participant_id)
+            streams[participant_id] = self.open_stream(participant_id)
+        job_id = self.create(messages.AGGREGATION_STRATEGY_MEAN, rounds=1).job_id
+        self.start(job_id)
+
+        for participant_id, value in (("A", 0.1), ("B", 0.2)):
+            task = next(streams[participant_id])
+            self.stub.SubmitTrainingResult(messages.TrainingResult(
+                job_id=task.job_id, participant_id=participant_id, round_number=task.round_number,
+                local_parameter=value,
+            ), timeout=3)
+        self.assertEqual(self.get_status(job_id).global_parameter, 0.15)
 
     def test_reconnect_and_retry_preserve_round_progress(self) -> None:
         for participant_id in ("A", "B"):

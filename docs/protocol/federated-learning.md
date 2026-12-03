@@ -1,10 +1,10 @@
 Federated learning protocol
 
-The [Protocol Buffers contract](../../contracts/federated_learning.proto) supports the [Java coordinator, Python workers, and Python CLI](../architecture/distributed.md). The user approved configurable rounds and Mean, Median, Min, and Max aggregation from the [reference diagram](../../distributed/distibuted_arch.jpeg).
+The [Protocol Buffers contract](../../contracts/federated_learning.proto) supports the [Python coordinator, Java and Python workers, and Python CLI](../architecture/distributed.md). The protocol supports configurable rounds and Mean, Median, Min, and Max aggregation.
 
 ## From domain calls to RPCs
 
-An interface definition describes which operations another process can invoke and how to represent their arguments and results. The chapter's client-stub and server-stub example shows request marshaling, server dispatch, and the reply path. Its IDL example shows how one interface description can produce bindings for different languages. Here, gRPC transports calls and their responses, and Protocol Buffers serializes the typed messages into bytes and parses them on the receiving side. Generated Python stubs let the worker and CLI invoke the calls. Generated Java server interfaces let application handlers implement the calls. Training, aggregation, and lifecycle checks remain application responsibilities. [Ch. 4, §4.2.1–4.2.3, printed pp. 192–205 and Figs. 4.6–4.12](../../rpc_lectures/ch4%20rpc.pdf). [gRPC introduction](https://grpc.io/docs/what-is-grpc/introduction/)
+An interface definition describes which operations another process can invoke and how to represent their arguments and results. The chapter's client-stub and server-stub example shows request marshaling, server dispatch, and the reply path. Its IDL example shows how one interface description can produce bindings for different languages. Here, gRPC transports calls and their responses, and Protocol Buffers serializes the typed messages into bytes and parses them on the receiving side. Generated Java and Python client stubs let the workers and CLI invoke the calls. Generated Python server bindings connect the coordinator's handlers to those calls. Training, aggregation, and lifecycle checks remain application responsibilities. [Ch. 4, §4.2.1–4.2.3, printed pp. 192–205 and Figs. 4.6–4.12](../rpc_lectures/ch4%20rpc.pdf). [gRPC introduction](https://grpc.io/docs/what-is-grpc/introduction/)
 
 ## Coordinator operations
 

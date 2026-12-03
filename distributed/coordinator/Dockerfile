@@ -1,12 +1,11 @@
-FROM maven:3.9-eclipse-temurin-21 AS coordinator-build
-WORKDIR /workspace
-COPY contracts/ contracts/
-COPY distributed/coordinator/pom.xml distributed/coordinator/pom.xml
-COPY distributed/coordinator/src/ distributed/coordinator/src/
-RUN mvn -B -ntp -f distributed/coordinator/pom.xml package
-
-FROM eclipse-temurin:21-jre AS coordinator
+FROM python:3.14-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
-COPY --from=coordinator-build /workspace/distributed/coordinator/target/coordinator.jar /app/coordinator.jar
+COPY requirements.txt .
+COPY contracts/ contracts/
+COPY distributed/coordinator/coordinator.py distributed/coordinator/state.py ./
+RUN pip install --no-cache-dir -r requirements.txt \
+    && python -m grpc_tools.protoc -I contracts --python_out=. --grpc_python_out=. contracts/federated_learning.proto
 EXPOSE 50051
-ENTRYPOINT ["java", "-jar", "/app/coordinator.jar"]
+STOPSIGNAL SIGINT
+ENTRYPOINT ["python", "coordinator.py"]
