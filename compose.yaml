@@ -1,0 +1,41 @@
+x-participant: &participant
+  image: project2-sss-participant:local
+  build:
+    context: .
+    dockerfile: distributed/participants/Dockerfile
+  depends_on:
+    - coordinator
+
+services:
+  coordinator:
+    image: project2-sss-coordinator:local
+    build:
+      context: .
+      dockerfile: distributed/coordinator/Dockerfile
+    environment:
+      FL_BIND_ADDRESS: "0.0.0.0"
+
+  participant-a:
+    <<: *participant
+    command: ["--address", "coordinator:50051", "--id", "A", "--samples", "8", "12"]
+
+  participant-b:
+    <<: *participant
+    command: ["--address", "coordinator:50051", "--id", "B", "--samples", "28", "32"]
+
+  cli:
+    image: project2-sss-cli:local
+    build:
+      context: .
+      dockerfile: distributed/client/Dockerfile
+    depends_on:
+      - coordinator
+    profiles: ["tools"]
+    entrypoint: ["python", "cli.py", "--address", "coordinator:50051"]
+
+  monolith:
+    image: project2-sss-monolith:local
+    build:
+      context: .
+      dockerfile: monolith/Dockerfile
+    profiles: ["tools"]

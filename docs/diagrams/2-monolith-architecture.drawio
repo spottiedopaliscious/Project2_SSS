@@ -1,0 +1,27 @@
+<mxfile host="app.diagrams.net" agent="Antigravity" version="24.7.0">
+  <diagram id="page-1" name="Monolithic Architecture">
+    <mxGraphModel dx="1422" dy="794" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1180" pageHeight="680" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="2" value="&lt;b&gt;Minimal Federated Learning Framework — Monolithic Architecture (Single Python Process)&lt;/b&gt;" style="text;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#f8fafc;strokeColor=#cbd5e1;rounded=1;" vertex="1" parent="1"><mxGeometry x="40" y="20" width="1080" height="36" as="geometry"/></mxCell>
+        <mxCell id="3" value="User" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#f1f5f9;strokeColor=#334155;fontStyle=1;fontSize=12;" vertex="1" parent="1"><mxGeometry x="60" y="290" width="50" height="80" as="geometry"/></mxCell>
+        <mxCell id="4" value="Single Python Process (python -m monolith)" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=14;spacingTop=10;fontStyle=1;fontSize=13;fillColor=#f8fafc;strokeColor=#334155;dashed=1;" vertex="1" parent="1"><mxGeometry x="200" y="90" width="920" height="530" as="geometry"/></mxCell>
+        <mxCell id="5" value="&lt;b&gt;ManagementSession&lt;/b&gt;&lt;br&gt;(monolith/session.py)&lt;br&gt;Interactive cmd loop:&lt;br&gt;register, create, start, train, status" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#dbeafe;strokeColor=#1d4ed8;" vertex="1" parent="4"><mxGeometry x="40" y="200" width="230" height="100" as="geometry"/></mxCell>
+        <mxCell id="6" value="&lt;b&gt;Coordinator&lt;/b&gt;&lt;br&gt;(monolith/core.py)&lt;br&gt;Participant registry &amp;amp;&lt;br&gt;experiment lookup" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#fef3c7;strokeColor=#b45309;" vertex="1" parent="4"><mxGeometry x="350" y="90" width="220" height="95" as="geometry"/></mxCell>
+        <mxCell id="7" value="&lt;b&gt;Experiment&lt;/b&gt;&lt;br&gt;(monolith/core.py)&lt;br&gt;Lifecycle state, contributions,&lt;br&gt;mean global aggregation" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#fef3c7;strokeColor=#b45309;" vertex="1" parent="4"><mxGeometry x="650" y="90" width="230" height="95" as="geometry"/></mxCell>
+        <mxCell id="8" value="&lt;b&gt;Participant A&lt;/b&gt;&lt;br&gt;Local samples: [8, 12]&lt;br&gt;train(task) → local_mean = 10" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#dcfce7;strokeColor=#15803d;" vertex="1" parent="4"><mxGeometry x="420" y="280" width="250" height="80" as="geometry"/></mxCell>
+        <mxCell id="9" value="&lt;b&gt;Participant B&lt;/b&gt;&lt;br&gt;Local samples: [28, 32]&lt;br&gt;train(task) → local_mean = 30" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#dcfce7;strokeColor=#15803d;" vertex="1" parent="4"><mxGeometry x="420" y="405" width="250" height="80" as="geometry"/></mxCell>
+        <mxCell id="10" value="Interactive commands
+&amp;amp; output" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=1.5;strokeColor=#1e293b;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="1" source="3" target="5"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="11" value="register, create, start,
+task_for, record_result, status_of" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=1.5;strokeColor=#1e293b;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="4" source="5" target="6"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="155" y="137"/></Array></mxGeometry></mxCell>
+        <mxCell id="12" value="Owns &amp;amp; updates" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=1.5;strokeColor=#1e293b;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="4" source="6" target="7"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="13" value="Deliver TrainingTask
+(local call)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=1.5;strokeColor=#1e293b;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="4" source="5" target="8"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="325" y="250"/><mxPoint x="325" y="320"/></Array></mxGeometry></mxCell>
+        <mxCell id="14" value="Deliver TrainingTask
+(local call)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=1.5;strokeColor=#1e293b;labelBackgroundColor=#ffffff;fontSize=11;" edge="1" parent="4" source="5" target="9"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="325" y="250"/><mxPoint x="325" y="445"/></Array></mxGeometry></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

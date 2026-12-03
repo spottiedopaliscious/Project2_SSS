@@ -1,0 +1,14 @@
+.git
+.gitignore
+.dockerignore
+**/.venv
+**/__pycache__
+distributed/coordinator/target
+**/federated_learning_pb2*.py
+demo
+docs
+compose.yaml
+README.md
+main.tex
+presentation.sty
+*.pdf

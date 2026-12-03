@@ -1,0 +1,9 @@
+__pycache__/
+/.venv/
+/distributed/coordinator/target/
+**/federated_learning_pb2*.py
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz

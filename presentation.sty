@@ -1,0 +1,133 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{presentation}[Beamer presentation style]
+
+\usetheme{default}
+
+\RequirePackage[T1]{fontenc}
+\RequirePackage[utf8]{inputenc}
+\RequirePackage{lmodern}
+\RequirePackage{amssymb}
+\RequirePackage{xcolor}
+\RequirePackage{graphicx}
+\RequirePackage{booktabs}
+\RequirePackage{listings}
+
+% --- Color Palette ---
+\definecolor{Primary}{HTML}{0F172A}   
+\definecolor{Accent}{HTML}{0284C7}    
+\definecolor{AccentSoft}{HTML}{E0F2FE} 
+\definecolor{TextDark}{HTML}{1E293B}   
+\definecolor{Muted}{HTML}{64748B}      
+\definecolor{Surface}{HTML}{F8FAFC}    
+
+% --- Core Beamer Colors & Fonts ---
+\setbeamercolor{normal text}{fg=TextDark,bg=white}
+\setbeamercolor{structure}{fg=Accent}
+\setbeamercolor{title}{fg=Primary}
+\setbeamercolor{subtitle}{fg=Muted}
+\setbeamercolor{author}{fg=TextDark}
+\setbeamercolor{institute}{fg=Muted}
+\setbeamercolor{date}{fg=Muted}
+\setbeamercolor{frametitle}{fg=Primary,bg=white}
+\setbeamercolor{framesubtitle}{fg=Muted}
+\setbeamercolor{section in toc}{fg=Primary}
+\setbeamercolor{footline}{fg=Muted,bg=Surface}
+\setbeamercolor{block title}{fg=Primary,bg=AccentSoft}
+\setbeamercolor{block body}{fg=TextDark,bg=Surface}
+\setbeamercolor{block title alerted}{fg=white,bg=red!70!black}
+\setbeamercolor{block body alerted}{fg=TextDark,bg=red!5}
+\setbeamercolor{block title example}{fg=white,bg=teal!75!black}
+\setbeamercolor{block body example}{fg=TextDark,bg=teal!5}
+
+\setbeamerfont{title}{size=\LARGE,series=\bfseries}
+\setbeamerfont{subtitle}{size=\large,series=\normalfont}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamerfont{framesubtitle}{size=\small,series=\normalfont}
+\setbeamerfont{section title}{size=\LARGE,series=\bfseries}
+\setbeamerfont{block title}{size=\normalsize,series=\bfseries}
+\setbeamerfont{footline}{size=\scriptsize}
+
+% --- Clean Navigation & Layout ---
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=1.2cm,text margin right=1.2cm}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+\setbeamertemplate{itemize item}{\color{Accent}\small$\blacksquare$}
+\setbeamertemplate{itemize subitem}{\color{Accent}\small$\circ$}
+\setbeamertemplate{section in toc}[sections numbered]
+
+% --- Title Page ---
+\setbeamertemplate{title page}{
+  \vfill
+  \begin{flushleft}
+    {\color{Accent}\rule{2.5cm}{3pt}}\par\vspace{0.8em}
+    {\usebeamerfont{title}\usebeamercolor[fg]{title}\inserttitle\par}
+    \ifx\insertsubtitle\@empty\else
+      \vspace{0.4em}
+      {\usebeamerfont{subtitle}\usebeamercolor[fg]{subtitle}\insertsubtitle\par}
+    \fi
+    \vspace{1.8em}
+    {\usebeamerfont{author}\usebeamercolor[fg]{author}\insertauthor\par}
+    \ifx\insertinstitute\@empty\else
+      \vspace{0.25em}
+      {\usebeamerfont{institute}\usebeamercolor[fg]{institute}\insertinstitute\par}
+    \fi
+    \vspace{0.6em}
+    {\usebeamerfont{date}\usebeamercolor[fg]{date}\insertdate\par}
+  \end{flushleft}
+  \vfill
+}
+
+% --- Frame Title ---
+\setbeamertemplate{frametitle}{
+  \vspace*{0.6em}
+  \begin{flushleft}
+    {\usebeamerfont{frametitle}\usebeamercolor[fg]{frametitle}\insertframetitle\par}
+    \ifx\insertframesubtitle\@empty\else
+      {\usebeamerfont{framesubtitle}\usebeamercolor[fg]{framesubtitle}\insertframesubtitle\par}
+    \fi
+    \vspace{0.25em}
+    {\color{Accent}\rule{\linewidth}{1pt}}
+  \end{flushleft}
+  \vspace*{-0.2em}
+}
+
+% --- Section Divider Slide ---
+\AtBeginSection[]{
+  \begin{frame}[plain,noframenumbering]
+    \vfill
+    \begin{flushleft}
+      {\color{Accent}\rule{1.8cm}{2.5pt}}\par\vspace{0.6em}
+      {\small\color{Muted}\MakeUppercase{Section \thesection}}\par\vspace{0.3em}
+      {\usebeamerfont{section title}\color{Primary}\insertsectionhead\par}
+    \end{flushleft}
+    \vfill
+  \end{frame}
+}
+
+% --- Footline ---
+\setbeamertemplate{footline}{
+  \leavevmode%
+  \hbox{%
+    \begin{beamercolorbox}[wd=.40\paperwidth,ht=2.4ex,dp=1.1ex,leftskip=1.2cm]{footline}%
+      \insertshorttitle
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.40\paperwidth,ht=2.4ex,dp=1.1ex,center]{footline}%
+      \insertshortauthor
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.20\paperwidth,ht=2.4ex,dp=1.1ex,right,rightskip=1.2cm]{footline}%
+      \insertframenumber\,/\,\inserttotalframenumber
+    \end{beamercolorbox}%
+  }%
+  \vskip0pt%
+}
+
+% --- Code Listing Defaults ---
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  backgroundcolor=\color{Surface},
+  frame=single,
+  rulecolor=\color{AccentSoft},
+  breaklines=true,
+  columns=flexible,
+  keepspaces=true,
+}
