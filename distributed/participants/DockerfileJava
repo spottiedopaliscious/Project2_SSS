@@ -1,0 +1,23 @@
+# Stage 1: Maven dependencies and compilation
+FROM maven:3.9-eclipse-temurin-17 AS build
+
+WORKDIR /app
+
+COPY distributed/participants/pom.xml pom.xml
+# Download Maven dependencies
+RUN mvn -B dependency:resolve
+
+# Copy source code and proto contract
+COPY contracts/federated_learning.proto src/main/proto/
+COPY distributed/participants/*.java src/main/java/org/example/federatedlearning/v1/
+# Compile and package
+RUN mvn clean package -DskipTests
+
+# Stage 2: Lightweight Java runtime
+FROM eclipse-temurin:17-jre
+
+WORKDIR /app
+
+COPY --from=build /app/target/participant-1.0.jar participant.jar
+
+ENTRYPOINT ["java", "-jar", "participant.jar"]
